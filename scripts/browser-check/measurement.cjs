@@ -1,9 +1,18 @@
 const assert = require('node:assert/strict');
+const {performance}=require('node:perf_hooks');
 
 async function measureComparison(page, button, facilityIds, timeout=15000) {
   const expected=new Set(facilityIds), completed=new Set(), tracked=new Set();
   let timer, resolve, reject;
   const responses=new Promise((yes,no)=>{resolve=yes;reject=no;});
+  // Observe early rejection even while the browser is preparing the click.
+  responses.catch(()=>{});
+  const deadline=performance.now()+timeout;
+  function remaining(){
+    const value=deadline-performance.now();
+    if(value<=0)throw new Error('Comparison measurement timeout');
+    return value;
+  }
   const onRequest=request=>{
     if(new URL(request.url()).pathname !== '/api/compare' || request.method() !== 'POST') return;
     const body=request.postDataJSON();
@@ -25,22 +34,24 @@ async function measureComparison(page, button, facilityIds, timeout=15000) {
   };
   page.on('request',onRequest);
   page.on('response',onResponse);
-  timer=setTimeout(()=>reject(new Error('Comparison API response timeout')),timeout);
   try {
     await button.evaluate(button=>{
       window.__compareStart=null;
       for(const card of document.querySelectorAll('#results .comparison-card')) card.dataset.previousMeasurement='true';
       button.addEventListener('click',()=>{window.__compareStart=performance.now();},{once:true,capture:true});
     });
+    timer=setTimeout(()=>reject(new Error('Comparison API response timeout')),remaining());
     // Register both waits before clicking; accept either batched or per-facility requests.
-    await Promise.all([button.click(),responses]);
+    await Promise.all([button.click({timeout:remaining()}),responses]);
     await page.waitForFunction(count=>{
       const cards=[...document.querySelectorAll('#results .comparison-card')];
       return cards.length===count && cards.every(card=>!card.dataset.previousMeasurement && card.textContent.includes('계산 완료'));
-    },facilityIds.length,{timeout});
-    return await page.evaluate(()=>new Promise(resolve=>{
+    },facilityIds.length,{timeout:remaining()});
+    const elapsed=await page.evaluate(()=>new Promise(resolve=>{
       requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(performance.now()-window.__compareStart)));
     }));
+    remaining();
+    return elapsed;
   } finally {
     clearTimeout(timer);
     page.off('request',onRequest);

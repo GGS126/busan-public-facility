@@ -7,6 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { measureComparison } = require('./measurement.cjs');
+const { candidateDays } = require('./scenario.cjs');
 
 const { values } = parseArgs({options:{
   url:{type:'string'}, output:{type:'string'}, samples:{type:'string',default:'30'},
@@ -35,11 +36,24 @@ function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.
   try {
     await page.goto(values.url);
     await page.locator('#sport option[value="tennis"]').waitFor({state:'attached'});
-    const day = await page.evaluate(()=>{
-      const now = new Date();
-      const day = new Date(now.getFullYear(),now.getMonth(),now.getDate()+((8-now.getDay())%7 || 7));
-      return [day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');
-    });
+    const today=await page.evaluate(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));
+    const calendar=JSON.parse(fs.readFileSync(path.join(root,'backend/data/holidays_kr.json'),'utf8'));
+    const ids=['busan_samrak_ecopark_tennis','busan_gudeok_stadium_tennis'];
+    let day;
+    for(const candidate of candidateDays(today,calendar)){
+      const conditions={sport:'tennis',date:candidate,start_time:'08:00',end_time:'10:00',headcount:4,source:'direct'};
+      const search=await page.request.post(new URL('/api/facilities/search',url.origin).href,{data:{conditions}});
+      if(!search.ok())throw new Error('Scenario search API failed');
+      const found=(await search.json()).results;
+      if(!ids.every(id=>found.some(item=>item.facility_id===id && item.time_check?.status==='eligible')))continue;
+      const compare=await page.request.post(new URL('/api/compare',url.origin).href,{data:{facility_ids:ids,conditions}});
+      if(!compare.ok())throw new Error('Scenario comparison API failed');
+      const results=(await compare.json()).results;
+      if(ids.every((id,index)=>results.some(item=>item.facility_id===id && item.fee?.status==='calculated' && item.fee.total===[6000,8000][index]))){
+        day=candidate;break;
+      }
+    }
+    if(!day)throw new Error('No verified non-holiday scenario within current data; update scenario data before timing');
     await page.locator('#sport').selectOption('tennis');
     await page.locator('#district').selectOption('전체');
     await page.locator('#date').fill(day);
@@ -75,8 +89,12 @@ function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.
     await page.route('**/api/compare',route=>route.fulfill({
       status:500,json:{error:{code:'internal_error',message:'검증용 서버 오류입니다. 다시 시도해 주세요.'}},
     }));
-    await button.click();
-    await page.locator('#facilities .error-message').filter({hasText:/\S/}).waitFor();
+    await page.locator('#facilities .error-message').evaluateAll(items=>items.forEach(item=>item.dataset.previousFailure='true'));
+    await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==='/api/compare' && response.status()===500),
+      button.click(),
+    ]);
+    await page.locator('#facilities .error-message:not([data-previous-failure])').filter({hasText:/\S/}).waitFor();
     assert.equal(await page.locator('#results .comparison-card').count(),0);
     await page.unroute('**/api/compare');
     await measure();

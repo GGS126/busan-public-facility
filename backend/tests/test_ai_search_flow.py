@@ -1,38 +1,39 @@
 """Extracted conditions must survive real SQLite search/compare; no model calls."""
 from collections import deque
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import Mock
 
 import pytest
+from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from test_sqlite_rules import build_database
 
 from app import main, models
-from app.models import KST
 from app.options import build_options
 
-TODAY = datetime(2026, 11, 9, tzinfo=KST)
+TODAY = date(2026, 11, 9)
 USE_DATE = "2026-11-16"  # Non-holiday Monday within the seeded winter rules.
 
 
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    class FixedDateTime(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return TODAY.astimezone(tz) if tz else TODAY.replace(tzinfo=None)
+@pytest.fixture(scope="module")
+def sqlite_path(tmp_path_factory):
+    return build_database(tmp_path_factory.mktemp("ai-flow"))
 
-    monkeypatch.setattr(main, "datetime", FixedDateTime)
-    monkeypatch.setattr(models, "datetime", FixedDateTime)
-    path = build_database(tmp_path)
+
+@pytest.fixture
+def client(sqlite_path, monkeypatch):
+    monkeypatch.setattr(main, "today_kst", lambda: TODAY)
+    monkeypatch.setattr(models, "today_kst", lambda: TODAY)
+    path = sqlite_path
     data = main.load_service_data("sqlite", path)
     monkeypatch.setattr(main, "DB_PATH", path)
     monkeypatch.setattr(main, "facilities", {item.facility_id: item for item in data.facilities})
     monkeypatch.setattr(main, "available_options", build_options(data))
     monkeypatch.setattr(main, "gemini_calls", deque())
-    main.gemini_provider.cache_clear()
+    provider_factory = main.gemini_provider
+    provider_factory.cache_clear()
     yield TestClient(main.app)
-    main.gemini_provider.cache_clear()
+    provider_factory.cache_clear()
 
 
 def conditions(**changes):
@@ -93,3 +94,10 @@ def test_model_failure_does_not_block_direct_search(client, monkeypatch):
     direct = {**conditions(), "source": "direct"}
     search = client.post("/api/facilities/search", json={"conditions": direct})
     assert search.status_code == 200 and search.json()["results"]
+
+
+def test_fixed_clock_does_not_change_datetime_input_rejection(client):
+    with pytest.raises(ValidationError):
+        models.RequestConditions.model_validate({
+            **conditions(date=datetime(2026, 11, 16)), "source": "direct",
+        })

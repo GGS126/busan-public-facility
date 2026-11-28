@@ -2,6 +2,20 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {measureComparison}=require('./measurement.cjs');
+const {candidateDays}=require('./scenario.cjs');
+const {EventEmitter}=require('node:events');
+
+test('slow click preparation times out without an unhandled rejection',async()=>{
+  const page=new EventEmitter();
+  const button={evaluate:()=>new Promise(resolve=>setTimeout(resolve,60))};
+  await assert.rejects(measureComparison(page,button,['first','second'],20),/timeout/);
+});
+
+test('weekday scenarios skip holidays and the coverage boundary',()=>{
+  const days=candidateDays('2027-02-05',{covered_from:'2027-02-01',covered_to:'2027-02-10',
+    holidays:[{date:'2027-02-08'},{date:'2027-02-09'}]});
+  assert.deepEqual(days,['2027-02-10']);
+});
 
 test('old calculated cards cannot finish a measurement before fresh API/render',async t=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
