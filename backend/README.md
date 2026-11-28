@@ -68,9 +68,11 @@ CI와 동일한 DB 생성·감사·백엔드 테스트 전체를 실행하려면
 
 ```powershell
 ./.venv/Scripts/python scripts/check_backend.py
+# 위 설치 절차처럼 backend/.venv를 만든 경우 (역시 저장소 루트에서 실행)
+./backend/.venv/Scripts/python scripts/check_backend.py
 ```
 
-`database/test_*.py`가 있으면 추가 DB 테스트도 함께 검사합니다. 백엔드 테스트만 실행할 때는 이 문서의 `backend` 가상환경 기준으로 아래 명령을 사용합니다.
+macOS·Linux는 각각 `.venv/bin/python`, `backend/.venv/bin/python`을 사용합니다. 검사는 임시 사본에서 수행하며 서비스 DB를 덮어쓰지 않습니다. `pytest database`로 하위 폴더를 포함한 DB 테스트도 검사합니다. 백엔드 테스트만 실행할 때는 이 문서의 `backend` 가상환경 기준으로 아래 명령을 사용합니다.
 
 ```bash
 .venv/Scripts/python -m pytest
