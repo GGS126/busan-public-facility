@@ -50,11 +50,11 @@ def evaluate(case, result):
     wanted_conditions = expected.get("conditions")
     wanted_conditions = wanted_conditions if isinstance(wanted_conditions, dict) else {}
     matches = {}
-    for field in FIELDS if expected.get("status") != "llm_failed" else ():
+    for field in FIELDS if valid_fixture(case) and expected.get("status") != "llm_failed" else ():
         wanted, found = wanted_conditions.get(field), actual.get(field)
         if field in {"districts", "discount_types"} and isinstance(wanted, list) and isinstance(found, list):
             wanted, found = sorted(wanted), sorted(found)
-        matches[field] = wanted == found
+        matches[field] = response_valid and result.get("status") in {"ok", "need_more"} and wanted == found
     missing = result.get("missing_fields")
     expected_missing = expected.get("missing_fields")
     status_match = result.get("status") == expected.get("status")
