@@ -36,6 +36,7 @@ def success_responses():
     response("not JSON"),
     RemoteDisconnected("starting"),
     HTTPError("http://localhost/api/health", 503, "starting", {}, None),
+    response('{"status":"starting"}'),
 ])
 def test_starting_service_can_recover(monkeypatch, first):
     opening = Mock(side_effect=[first, *success_responses()])
@@ -58,6 +59,13 @@ def test_startup_retry_stops_at_deadline(monkeypatch):
     monkeypatch.setattr(checker.time, "monotonic", Mock(side_effect=[0, 2]))
     with pytest.raises(RuntimeError, match="시간 초과"):
         checker.check("http://localhost", 1)
+
+
+@pytest.mark.parametrize("label", ["화면", "화면 리소스", "API 선택지"])
+def test_resource_http_errors_are_reported_as_runtime_errors(monkeypatch, label):
+    monkeypatch.setattr(checker, "urlopen", Mock(side_effect=HTTPError("http://localhost", 404, "", {}, None)))
+    with pytest.raises(RuntimeError, match=f"{label}.*HTTP 404"):
+        checker.read_resource("http://localhost", label)
 
 
 def test_optimized_python_still_rejects_invalid_frontend():

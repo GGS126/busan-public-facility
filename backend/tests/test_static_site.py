@@ -53,19 +53,41 @@ def test_configured_but_missing_build_is_an_error(tmp_path, monkeypatch):
         mount_frontend(FastAPI())
 
 
-def test_real_health_does_not_need_a_gemini_key(monkeypatch):
+def test_real_health_does_not_need_a_gemini_key(monkeypatch, tmp_path):
     from app import main
 
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    db = tmp_path / "facilities.sqlite3"
+    db.touch()
+    monkeypatch.setattr(main, "DB_PATH", db)
     response = TestClient(main.app).get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "facility_count": len(main.facilities)}
 
 
-def test_search_method_does_not_become_a_facility_id():
+def test_real_api_wrong_method_keeps_allow_header():
     from app import main
 
-    response = TestClient(main.app).get("/api/facilities/search")
+    response = TestClient(main.app).get("/api/compare")
     assert response.status_code == 405
     assert response.headers["allow"] == "POST"
     assert response.json()["error"]["code"] == "method_not_allowed"
+
+
+def test_missing_service_database_is_not_healthy(tmp_path, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "missing.sqlite3")
+    assert TestClient(main.app).get("/api/health").status_code == 503
+
+
+def test_root_path_prefix_boundary_is_not_removed():
+    from app.static_site import FrontendMount
+    from starlette.routing import Match
+
+    route = FrontendMount("/", app=FastAPI())
+    scope = {"type": "http", "method": "GET", "path": "/application/api/x",
+             "root_path": "/app"}
+    assert route.matches(scope)[0] == Match.FULL
+    scope["path"] = "/app/api/x"
+    assert route.matches(scope)[0] == Match.NONE

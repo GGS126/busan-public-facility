@@ -114,7 +114,8 @@ async def handle_unexpected_error(request: Request, exc: Exception) -> JSONRespo
 
 @app.get("/api/health")
 def health() -> dict:
-    # Loading the application already validates the database. Do not call Gemini here.
+    if not DB_PATH.is_file():
+        return error_response(503, "facility_catalog_unavailable", "시설 데이터를 불러올 수 없습니다.")
     return {"status": "ok", "facility_count": len(facilities)}
 
 
@@ -176,12 +177,6 @@ def search_facilities(request: FacilitySearchRequest):
 @app.post("/api/query/parse", response_model=QueryParseResponse, response_model_exclude_unset=True)
 def parse_natural_language(request: QueryParseRequest) -> dict:
     return parse_with_options(request, available_options)
-
-
-@app.get("/api/facilities/search", include_in_schema=False)
-def reject_search_get():
-    # Reserve "search": otherwise the later GET /facilities/{facility_id} captures it.
-    raise HTTPException(status_code=405, headers={"Allow": "POST"})
 
 
 gemini_slots = BoundedSemaphore(4)

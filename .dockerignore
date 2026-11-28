@@ -11,3 +11,6 @@
 **/*.log
 frontend/dist
 docs
+backend/tests
+database/test_*.py
+database/*test_cases.json

@@ -20,18 +20,21 @@ def main() -> None:
     except ValueError:
         raise SystemExit("PORT는 1~65535 범위의 정수여야 합니다.") from None
 
-    os.environ.update(
-        RULE_DATA_SOURCE="sqlite",
-        FRONTEND_DIST_PATH=str(frontend),
-        PYTHONIOENCODING="utf-8",
-    )
-    # No user data is stored in SQLite. Rebuild it on every restart/redeploy.
-    subprocess.run([sys.executable, str(ROOT / "database" / "build_db.py")], cwd=ROOT, check=True)
+    os.environ["FRONTEND_DIST_PATH"] = str(frontend)
+    # Images already include the generated DB. Native first startup can build it once.
+    if not (ROOT / "database" / "facilities.sqlite3").is_file():
+        subprocess.run([sys.executable, str(ROOT / "database" / "build_db.py")], cwd=ROOT, check=True)
     os.chdir(ROOT / "backend")
-    os.execv(sys.executable, [
-        sys.executable, "-m", "uvicorn", "app.main:app",
-        "--host", "0.0.0.0", "--port", str(port), "--workers", "1",
-    ])
+    if os.name == "posix":
+        os.execv(sys.executable, [
+            sys.executable, "-m", "uvicorn", "app.main:app",
+            "--host", "0.0.0.0", "--port", str(port), "--workers", "1",
+        ])
+    else:
+        # Run in-process on Windows: preserve paths with spaces and Ctrl+C handling.
+        sys.path.insert(0, str(ROOT / "backend"))
+        import uvicorn
+        uvicorn.run("app.main:app", host="0.0.0.0", port=port, workers=1)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,3 @@ services:
     dockerContext: .
     autoDeployTrigger: "off"
     healthCheckPath: /api/health
-    envVars:
-      - key: RULE_DATA_SOURCE
-        value: sqlite

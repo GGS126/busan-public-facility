@@ -6,13 +6,14 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Match, Mount
+from starlette._utils import get_route_path
 
 
 class FrontendMount(Mount):
     """Leave API routing (including partial method matches) to FastAPI."""
 
     def matches(self, scope):
-        path = scope.get("path", "").removeprefix(scope.get("root_path", ""))
+        path = get_route_path(scope)
         if path == "/api" or path.startswith("/api/"):
             return Match.NONE, {}
         return super().matches(scope)
