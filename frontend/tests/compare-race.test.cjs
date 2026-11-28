@@ -3,22 +3,26 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+const dateHelpers = require('../src/data/dateTime.js');
+const constants = require('../src/data/constants.js');
+const testDataHelpers = require('../src/data/testData.js');
+
 const app = fs.readFileSync(
   path.join(__dirname, '../src/App.jsx'),
   'utf8'
 );
 
 const timeModule = fs.readFileSync(
-  path.join(
-    __dirname,
-    '../src/data/facilityTimeOptions.js'
-  ),
+  path.join(__dirname, '../src/data/facilityTimeOptions.js'),
   'utf8'
 );
 
-// 공통 시간 정책 모듈 불러오기
 const timeHelpers = new Function(
-  timeModule.replace(/^export\s+/gm, '') +
+  'toMinutes',
+  timeModule
+    .replace(/^import[^\n]*\n/gm, '')
+    .replace(/^export\s*\{[^}]*\}\s*;?/gm, '')
+    .replace(/^export\s+/gm, '') +
   `
   return {
     toMinutes,
@@ -27,71 +31,36 @@ const timeHelpers = new Function(
     isValidFacilityTime,
   };
   `
-)();
+)(dateHelpers.toMinutes);
 
-// App.jsx 내부 함수 추출
 function handler(name) {
   const start = app.search(
     new RegExp(`^  (?:async )?function ${name}\\(`, 'm')
   );
 
-  assert.notEqual(
-    start,
-    -1,
-    `Missing handler: ${name}`
-  );
+  assert.notEqual(start, -1, `Missing handler: ${name}`);
 
   const end = app.indexOf('\n  }', start);
 
-  assert.notEqual(
-    end,
-    -1,
-    `Missing handler end: ${name}`
-  );
+  assert.notEqual(end, -1, `Missing handler end: ${name}`);
 
-  return app.slice(
-    start,
-    end + '\n  }'.length
-  );
+  return app.slice(start, end + '\n  }'.length);
 }
 
-// App.jsx 공통 함수 추출
 function helper(name) {
   const start = app.search(
     new RegExp(`^function ${name}\\(`, 'm')
   );
 
-  assert.notEqual(
-    start,
-    -1,
-    `Missing helper: ${name}`
-  );
+  assert.notEqual(start, -1, `Missing helper: ${name}`);
 
   const end = app.indexOf('\n}', start);
 
-  assert.notEqual(
-    end,
-    -1,
-    `Missing helper end: ${name}`
-  );
+  assert.notEqual(end, -1, `Missing helper end: ${name}`);
 
-  return app.slice(
-    start,
-    end + '\n}'.length
-  );
+  return app.slice(start, end + '\n}'.length);
 }
 
-// App.jsx 취소 사유 상수 추출
-const cancellationReasons = app.match(
-  /const CANCELLATION_REASONS\s*=\s*\[[\s\S]*?\]/
-);
-
-assert.ok(
-  cancellationReasons,
-  'Missing CANCELLATION_REASONS'
-);
-
-// 시설 시간 정책 테스트 데이터
 const fixedTimeOptions = [
   {
     sport: 'tennis',
@@ -105,7 +74,6 @@ const fixedTimeOptions = [
   },
 ];
 
-// 시설 상세정보 테스트 데이터
 function detailResponse(timeOptions = fixedTimeOptions) {
   return {
     facility_id: 'facility',
@@ -115,7 +83,6 @@ function detailResponse(timeOptions = fixedTimeOptions) {
   };
 }
 
-// 테스트 환경 구성
 function fixture(settings = {}) {
   const state = {
     results: [],
@@ -123,6 +90,7 @@ function fixture(settings = {}) {
     loading: false,
     scrolls: 0,
     fieldErrors: {},
+    source: settings.source ?? 'direct',
 
     cancellationReason:
       settings.cancellationReason ?? 'none',
@@ -161,6 +129,7 @@ function fixture(settings = {}) {
     'timers',
     'settings',
     'timeHelpers',
+    'constants',
     `
     const {
       toMinutes,
@@ -169,6 +138,11 @@ function fixture(settings = {}) {
       isValidFacilityTime,
     } = timeHelpers;
 
+    const {
+      BUSAN_DISTRICTS,
+      CANCELLATION_REASONS,
+    } = constants;
+
     let selectedIds = state.selectedIds;
     let facilityTimes = state.facilityTimes;
     let facilityDetails = state.facilityDetails;
@@ -176,9 +150,9 @@ function fixture(settings = {}) {
     let detailErrors = state.detailErrors;
 
     const sport = 'tennis';
-    const districts = [];
 
-    // 실행 날짜에 영향을 받지 않는 기준 날짜
+    const districts = settings.districts ?? [];
+
     const date =
       settings.date ?? '2026-12-01';
 
@@ -215,9 +189,12 @@ function fixture(settings = {}) {
     let cancelDate =
       settings.cancelDate ?? '';
 
-    ${cancellationReasons[0]}
+    let source = state.source;
 
-    const source = 'direct';
+    const setSource = value => {
+      source = value;
+      state.source = value;
+    };
 
     const options = {
       sports: [
@@ -227,7 +204,7 @@ function fixture(settings = {}) {
         },
       ],
 
-      districts: [],
+      districts: BUSAN_DISTRICTS,
 
       discount_types: [
         {
@@ -440,12 +417,12 @@ function fixture(settings = {}) {
       detailPending,
       timers,
       settings,
-      timeHelpers
+      timeHelpers,
+      constants
     ),
   };
 }
 
-// 비교 API 응답 예시
 const response = id => ({
   results: [
     {
@@ -457,7 +434,6 @@ const response = id => ({
   ],
 });
 
-// 백엔드 입력 검증 오류 예시
 function validationError(fields) {
   const error = new Error(
     '입력한 이용조건을 확인해 주세요.'
@@ -621,7 +597,7 @@ test(
   }
 );
 
-// 8. 복수 감면 유형에 임의의 대상 인원을 배정하지 않음
+// 8. 복수 감면 유형에 임의 인원을 배정하지 않음
 test(
   'multiple discount types are not assigned an invented per-type count',
   async () => {
@@ -630,7 +606,6 @@ test(
         'multi_child',
         'disabled',
       ],
-
       eligibleCount: '1',
       discountDetails: {},
     });
@@ -815,7 +790,7 @@ test(
   }
 );
 
-// 14. 취소 조건을 선택하지 않은 경우 필드 생략
+// 14. 취소 조건 미선택 시 필드 생략
 test(
   'cancellation is omitted when no cancellation reason is selected',
   async () => {
@@ -828,11 +803,11 @@ test(
 
     assert.equal(f.pending.length, 1);
 
-    const conditions =
-      f.pending[0].request.conditions;
-
     assert.equal(
-      Object.hasOwn(conditions, 'cancellation'),
+      Object.hasOwn(
+        f.pending[0].request.conditions,
+        'cancellation'
+      ),
       false
     );
 
@@ -890,10 +865,7 @@ for (const reason of [
       const cancellation =
         f.pending[0].request.conditions.cancellation;
 
-      assert.deepEqual(
-        cancellation,
-        { reason }
-      );
+      assert.deepEqual(cancellation, { reason });
 
       assert.equal(
         Object.hasOwn(cancellation, 'cancel_date'),
@@ -1114,15 +1086,15 @@ test(
 
     assert.equal(f.pending.length, 1);
 
-    const error = validationError([
-      {
-        field: 'conditions.cancellation',
-        code: 'invalid_cancellation',
-        message: '취소 조건을 확인해 주세요.',
-      },
-    ]);
-
-    f.pending[0].reject(error);
+    f.pending[0].reject(
+      validationError([
+        {
+          field: 'conditions.cancellation',
+          code: 'invalid_cancellation',
+          message: '취소 조건을 확인해 주세요.',
+        },
+      ])
+    );
 
     await request;
 
@@ -1152,7 +1124,7 @@ test(
   }
 );
 
-// 25. 복수 감면 인원 합계가 전체 이용 인원을 초과하면 차단
+// 25. 복수 감면 인원 합계 초과 차단
 test(
   'combined discount counts cannot exceed total headcount',
   async () => {
@@ -1190,7 +1162,7 @@ test(
   }
 );
 
-// 26. 여러 감면 유형에 대표자를 중복 포함하면 차단
+// 26. 예약 대표자 중복 포함 차단
 test(
   'only one discount type may include the reservation holder',
   async () => {
@@ -1228,7 +1200,7 @@ test(
   }
 );
 
-// 27. 감면 인원 합계가 전체 이용 인원과 같으면 허용
+// 27. 감면 인원 합계와 전체 이용 인원이 같으면 허용
 test(
   'combined discount counts may equal total headcount',
   async () => {
@@ -1306,7 +1278,7 @@ test(
   }
 );
 
-// 29. 운영시간 미확인 상태에서도 최대 이용시간 제한 유지
+// 29. 운영시간 미확인 상태에서도 최대 이용시간 제한
 test(
   'flexible time still enforces maximum duration without operating hours',
   () => {
@@ -1333,7 +1305,7 @@ test(
   }
 );
 
-// 30. 상세 시간 정책이 비어 있으면 검색 결과 정책 사용
+// 30. 상세 시간 정책이 비어 있으면 검색 결과 사용
 test(
   'empty detail time options fall back to search result time options',
   () => {
@@ -1349,7 +1321,11 @@ test(
         facility,
         'tennis'
       ),
-      fixedTimeOptions
+      fixedTimeOptions.map(option => ({
+        ...option,
+        open_time: null,
+        close_time: null,
+      }))
     );
 
     assert.equal(
@@ -1365,9 +1341,9 @@ test(
   }
 );
 
-// 31. 상세조회와 검색 결과 모두 시간 정책이 없으면 비교 제한
+// 31. 시간 정책이 없으면 기본 시간 검증만 수행
 test(
-  'missing time policies do not invent a flexible time policy',
+  'missing time policies allow valid time without inventing a policy',
   () => {
     const detail = detailResponse([]);
 
@@ -1392,12 +1368,12 @@ test(
         '10:00',
         '12:00'
       ),
-      false
+      true
     );
   }
 );
 
-// 32. 상세조회에 유효한 시간 정책이 있으면 우선 적용
+// 32. 상세조회 시간 정책 우선 적용
 test(
   'detail time options take precedence over search result options',
   () => {
@@ -1428,7 +1404,15 @@ test(
         facility,
         'tennis'
       ),
-      detailOptions
+      detailOptions.map(option => ({
+        ...option,
+        open_time: null,
+        close_time: null,
+        min_minutes: null,
+        max_minutes: null,
+        step_minutes: null,
+        daily_limit_minutes: null,
+      }))
     );
 
     assert.equal(
@@ -1455,7 +1439,7 @@ test(
   }
 );
 
-// 33. 운영시간이 없는 자유시간 시설의 실제 비교 요청 허용
+// 33. 운영시간이 없는 자유시간 시설 비교 요청 허용
 test(
   'comparison accepts flexible time with unknown operating hours',
   async () => {
@@ -1498,7 +1482,7 @@ test(
   }
 );
 
-// 34. 상세 시간 정책이 비어 있어도 검색 결과 정책으로 비교
+// 34. 상세 시간 정책이 비어 있어도 검색 정책으로 비교
 test(
   'comparison uses search time options when detail options are empty',
   async () => {
@@ -1532,9 +1516,9 @@ test(
   }
 );
 
-// 35. 두 응답 모두 시간 정책이 없으면 비교 요청 차단
+// 35. 시간 정책이 없는 시설의 비교 요청 허용
 test(
-  'comparison is blocked when both time policies are missing',
+  'comparison is allowed when both time policies are missing',
   async () => {
     const f = fixture({
       facilityDetails: {
@@ -1542,14 +1526,30 @@ test(
       },
     });
 
-    await f.handleCompare();
+    const request = f.handleCompare();
 
-    assert.equal(f.pending.length, 0);
+    assert.equal(f.pending.length, 1);
 
-    assert.match(
-      f.state.error,
-      /이용시간을 다시 선택/
+    assert.equal(
+      f.pending[0].request.conditions.start_time,
+      '10:00'
     );
+
+    assert.equal(
+      f.pending[0].request.conditions.end_time,
+      '12:00'
+    );
+
+    f.pending[0].resolve(response('valid'));
+
+    await request;
+
+    assert.equal(
+      f.state.results[0].facility_id,
+      'valid'
+    );
+
+    assert.equal(f.state.loading, false);
   }
 );
 
@@ -1567,15 +1567,15 @@ test(
 
     assert.equal(f.pending.length, 1);
 
-    const error = validationError([
-      {
-        field: 'conditions',
-        code: 'invalid_discount',
-        message: '감면 조건을 확인해 주세요.',
-      },
-    ]);
-
-    f.pending[0].reject(error);
+    f.pending[0].reject(
+      validationError([
+        {
+          field: 'conditions',
+          code: 'invalid_discount',
+          message: '감면 조건을 확인해 주세요.',
+        },
+      ])
+    );
 
     await request;
 
@@ -1593,7 +1593,7 @@ test(
   }
 );
 
-// 37. 단일 감면 인원 오류 필드 유지 및 중복 안내 방지
+// 37. 단일 감면 인원 오류 필드 유지
 test(
   'single discount count error keeps its indexed field without duplicating the summary',
   async () => {
@@ -1607,15 +1607,15 @@ test(
 
     assert.equal(f.pending.length, 1);
 
-    const error = validationError([
-      {
-        field: 'conditions.discounts.0.count',
-        code: 'invalid_discount',
-        message: '감면 인원을 확인해 주세요.',
-      },
-    ]);
-
-    f.pending[0].reject(error);
+    f.pending[0].reject(
+      validationError([
+        {
+          field: 'conditions.discounts.0.count',
+          code: 'invalid_discount',
+          message: '감면 인원을 확인해 주세요.',
+        },
+      ])
+    );
 
     await request;
 
@@ -1647,15 +1647,15 @@ test(
 
     assert.equal(f.pending.length, 1);
 
-    const error = validationError([
-      {
-        field: 'conditions.discounts[0].holder',
-        code: 'invalid_discount',
-        message: '대표자 조건을 확인해 주세요.',
-      },
-    ]);
-
-    f.pending[0].reject(error);
+    f.pending[0].reject(
+      validationError([
+        {
+          field: 'conditions.discounts[0].holder',
+          code: 'invalid_discount',
+          message: '대표자 조건을 확인해 주세요.',
+        },
+      ])
+    );
 
     await request;
 
@@ -1671,7 +1671,7 @@ test(
   }
 );
 
-// 39. 입력란에 연결되지 않는 오류는 상단 안내에 표시
+// 39. 연결되지 않은 오류는 상단 안내에 표시
 test(
   'unmapped field errors remain visible in the error summary',
   async () => {
@@ -1681,15 +1681,15 @@ test(
 
     assert.equal(f.pending.length, 1);
 
-    const error = validationError([
-      {
-        field: 'conditions.unknown_field',
-        code: 'validation_error',
-        message: '추가 조건을 확인해 주세요.',
-      },
-    ]);
-
-    f.pending[0].reject(error);
+    f.pending[0].reject(
+      validationError([
+        {
+          field: 'conditions.unknown_field',
+          code: 'validation_error',
+          message: '추가 조건을 확인해 주세요.',
+        },
+      ])
+    );
 
     await request;
 
@@ -1705,7 +1705,7 @@ test(
   }
 );
 
-// 40. 시설 상세정보 조회 실패 후 선택 상태 유지
+// 40. 상세정보 조회 실패 후 시설 선택 상태 유지
 test(
   'facility remains selected when detail loading fails',
   async () => {
@@ -1901,7 +1901,7 @@ test(
   }
 );
 
-// 45. 상세정보 조회 중 시설 선택 해제 시 이전 응답 무시
+// 45. 시설 선택 해제 시 이전 상세정보 응답 무시
 test(
   'old detail response is ignored after facility deselection',
   async () => {
@@ -2006,10 +2006,7 @@ test(
     };
 
     assert.equal(
-      timeHelpers.isBlockedFacility(
-        facility,
-        detailResponse()
-      ),
+      timeHelpers.isBlockedFacility(facility),
       true
     );
 
@@ -2026,22 +2023,754 @@ test(
   }
 );
 
-// 48. 이용시간 규정 충돌 시설 비교 제한
+// 48. 검색 결과의 이용시간 규정 충돌 검사
 test(
   'facilities with conflicting rules cannot pass time validation',
   () => {
-    const detail = {
-      ...detailResponse(),
+    const facility = {
       slot_status: 'rule_conflict',
     };
 
     assert.equal(
-      timeHelpers.isBlockedFacility(
-        {},
+      timeHelpers.isBlockedFacility(facility),
+      true
+    );
+
+    assert.equal(
+      timeHelpers.isValidFacilityTime(
+        detailResponse(),
+        facility,
+        'tennis',
+        '10:00',
+        '12:00'
+      ),
+      false
+    );
+  }
+);
+
+// 49. 시간 정책이 없어도 잘못된 시간은 차단
+test(
+  'missing time policies still reject invalid time ranges',
+  () => {
+    const detail = detailResponse([]);
+
+    for (const [start, end] of [
+      ['12:00', '10:00'],
+      ['10:00', '10:00'],
+      ['25:00', '26:00'],
+      ['24:00', '24:00'],
+      ['', '12:00'],
+    ]) {
+      assert.equal(
+        timeHelpers.isValidFacilityTime(
+          detail,
+          {},
+          'tennis',
+          start,
+          end
+        ),
+        false
+      );
+    }
+  }
+);
+
+function flexibleFacility(overrides = {}) {
+  return {
+    time_options: {
+      selection_type: 'flexible_interval',
+      available_start_time: '08:00',
+      available_end_time: '22:00',
+      min_minutes: null,
+      max_minutes: null,
+      step_minutes: null,
+      daily_limit_minutes: null,
+      ...overrides,
+    },
+  };
+}
+
+function validateFlexible(
+  facility,
+  start,
+  end,
+  detail = detailResponse([])
+) {
+  return timeHelpers.isValidFacilityTime(
+    detail,
+    facility,
+    'tennis',
+    start,
+    end
+  );
+}
+
+// 50. 이용 가능 시작시간 제한
+test(
+  'search policy enforces available start time',
+  () => {
+    const facility = flexibleFacility();
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '07:00',
+        '09:00'
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '08:00',
+        '10:00'
+      ),
+      true
+    );
+  }
+);
+
+// 51. 이용 가능 종료시간 제한
+test(
+  'search policy enforces available end time',
+  () => {
+    const facility = flexibleFacility();
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '21:00',
+        '23:00'
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '20:00',
+        '22:00'
+      ),
+      true
+    );
+  }
+);
+
+// 52. 최소 이용시간 제한
+test(
+  'search policy enforces minimum duration',
+  () => {
+    const facility = flexibleFacility({
+      min_minutes: 60,
+    });
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '10:30'
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '11:00'
+      ),
+      true
+    );
+  }
+);
+
+// 53. 최대 이용시간 제한
+test(
+  'search policy enforces maximum duration',
+  () => {
+    const facility = flexibleFacility({
+      max_minutes: 120,
+    });
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '13:00'
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '12:00'
+      ),
+      true
+    );
+  }
+);
+
+// 54. 시작시간 선택 간격 제한
+test(
+  'search policy enforces start time step',
+  () => {
+    const facility = flexibleFacility({
+      available_start_time: '08:15',
+      step_minutes: 30,
+    });
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '08:30',
+        '10:30'
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '08:45',
+        '10:45'
+      ),
+      true
+    );
+  }
+);
+
+// 55. 하루 이용시간 한도
+test(
+  'search policy enforces daily duration limit',
+  () => {
+    const facility = flexibleFacility({
+      daily_limit_minutes: 120,
+    });
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '13:00'
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '12:00'
+      ),
+      true
+    );
+  }
+);
+
+// 56. 상세조회에 없는 검색 시간 제한 유지
+test(
+  'search restrictions survive detail policy merging',
+  () => {
+    const facility = flexibleFacility({
+      min_minutes: 60,
+      step_minutes: 30,
+      daily_limit_minutes: 120,
+    });
+
+    const detail = detailResponse([
+      {
+        sport: 'tennis',
+        selection: 'flexible',
+        open_time: '08:00',
+        close_time: '22:00',
+        max_minutes: 180,
+      },
+    ]);
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '10:30',
+        detail
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:15',
+        '11:15',
+        detail
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '13:00',
+        detail
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '10:00',
+        '12:00',
         detail
       ),
       true
     );
+  }
+);
+
+// 57. 검색 정책의 null 시간 제한 유지
+test(
+  'explicit null search bounds mean no time restriction',
+  () => {
+    const facility = flexibleFacility({
+      available_start_time: null,
+      available_end_time: null,
+    });
+
+    const detail = detailResponse([
+      {
+        sport: 'tennis',
+        selection: 'flexible',
+        open_time: '08:00',
+        close_time: '22:00',
+        max_minutes: 120,
+      },
+    ]);
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '06:00',
+        '08:00',
+        detail
+      ),
+      true
+    );
+  }
+);
+
+// 58. 검색 API time_check 규정 충돌
+test(
+  'search time check detects conflicting rules',
+  () => {
+    const facility = {
+      time_check: {
+        code: 'rule_conflict',
+      },
+    };
+
+    assert.equal(
+      timeHelpers.isBlockedFacility(facility),
+      true
+    );
+
+    assert.equal(
+      timeHelpers.isValidFacilityTime(
+        detailResponse(),
+        facility,
+        'tennis',
+        '10:00',
+        '12:00'
+      ),
+      false
+    );
+  }
+);
+
+// 59. 상세 API의 휴장 정보는 차단 근거로 사용하지 않음
+test(
+  'detail-only closure does not block comparison',
+  () => {
+    const detail = {
+      ...detailResponse(),
+
+      closure: {
+        is_closed: true,
+      },
+    };
+
+    assert.equal(
+      timeHelpers.isValidFacilityTime(
+        detail,
+        {},
+        'tennis',
+        '10:00',
+        '12:00'
+      ),
+      true
+    );
+  }
+);
+
+// 60. KST 자정 직전
+test(
+  'KST date before midnight',
+  () => {
+    assert.equal(
+      dateHelpers.getToday(
+        new Date('2026-11-28T14:59:59Z')
+      ),
+      '2026-11-28'
+    );
+  }
+);
+
+// 61. KST 자정 이후
+test(
+  'KST date changes at Korean midnight',
+  () => {
+    assert.equal(
+      dateHelpers.getToday(
+        new Date('2026-11-28T15:00:00Z')
+      ),
+      '2026-11-29'
+    );
+  }
+);
+
+// 62. 시간 문자열 정규화
+test(
+  'time normalization accepts valid times only',
+  () => {
+    assert.equal(
+      dateHelpers.normalizeTime('8:30'),
+      '08:30'
+    );
+
+    assert.equal(
+      dateHelpers.normalizeTime('24:00'),
+      '24:00'
+    );
+
+    assert.equal(
+      dateHelpers.normalizeTime('24:30'),
+      ''
+    );
+
+    assert.equal(
+      dateHelpers.normalizeTime('10:60'),
+      ''
+    );
+
+    assert.equal(
+      dateHelpers.normalizeTime('25:00'),
+      ''
+    );
+
+    assert.equal(
+      dateHelpers.normalizeTime(null),
+      ''
+    );
+  }
+);
+
+// 63. 분 단위 시간 변환
+test(
+  'time conversion validates HH:MM format',
+  () => {
+    assert.equal(
+      dateHelpers.toMinutes('00:00'),
+      0
+    );
+
+    assert.equal(
+      dateHelpers.toMinutes('10:30'),
+      630
+    );
+
+    assert.equal(
+      dateHelpers.toMinutes('24:00'),
+      1440
+    );
+
+    assert.equal(
+      dateHelpers.toMinutes('24:01'),
+      null
+    );
+
+    assert.equal(
+      dateHelpers.toMinutes('8:00'),
+      null
+    );
+
+    assert.equal(
+      dateHelpers.toMinutes('12:60'),
+      null
+    );
+  }
+);
+
+// 64. 기존 시간 목록에 없는 선택시간 유지
+test(
+  'selected nonstandard time remains available',
+  () => {
+    const options =
+      dateHelpers.withSelectedTime('10:15');
+
+    assert.equal(
+      options.includes('10:15'),
+      true
+    );
+
+    assert.equal(options.length, 49);
+
+    assert.equal(
+      dateHelpers.TIME_OPTIONS.length,
+      48
+    );
+
+    assert.deepEqual(
+      dateHelpers.withSelectedTime('10:00'),
+      dateHelpers.TIME_OPTIONS
+    );
+  }
+);
+
+// 65. 부산 전체 16개 구군
+test(
+  'all sixteen Busan districts are available',
+  () => {
+    assert.equal(
+      constants.BUSAN_DISTRICTS.length,
+      16
+    );
+
+    assert.equal(
+      new Set(constants.BUSAN_DISTRICTS).size,
+      16
+    );
+
+    assert.deepEqual(
+      [...constants.BUSAN_DISTRICTS].sort(),
+      [
+        '강서구',
+        '금정구',
+        '기장군',
+        '남구',
+        '동구',
+        '동래구',
+        '부산진구',
+        '북구',
+        '사상구',
+        '사하구',
+        '서구',
+        '수영구',
+        '연제구',
+        '영도구',
+        '중구',
+        '해운대구',
+      ].sort()
+    );
+  }
+);
+
+// 66. 공통 취소 사유 상수
+test(
+  'cancellation reasons match common options',
+  () => {
+    assert.deepEqual(
+      constants.CANCELLATION_REASONS,
+      [
+        'none',
+        'user_cancel',
+        'rain_same_day',
+        'rain_unused',
+        'force_majeure_or_city_event',
+      ]
+    );
+
+    assert.deepEqual(
+      constants.CANCELLATION_REASONS,
+      constants.CANCELLATION_OPTIONS.map(
+        option => option.code
+      )
+    );
+  }
+);
+
+// 67. 가상 시설 판별
+test(
+  'virtual facilities are detected without hardcoded IDs',
+  () => {
+    assert.equal(
+      testDataHelpers.isVirtualFacility({
+        facility_id: 'arbitrary-test-id',
+        booking_url: 'https://example.com/reserve',
+      }),
+      true
+    );
+
+    assert.equal(
+      testDataHelpers.isVirtualFacility({
+        sources: [
+          {
+            license: '가상 데이터',
+          },
+        ],
+      }),
+      true
+    );
+
+    assert.equal(
+      testDataHelpers.isVirtualFacility({
+        booking_url: 'https://www.busan.go.kr',
+      }),
+      false
+    );
+  }
+);
+
+// 68. 개발용 Mock 데이터 판별
+test(
+  'mock facilities are detected using explicit metadata',
+  () => {
+    assert.equal(
+      testDataHelpers.isMockFacility({
+        isTestData: true,
+      }),
+      true
+    );
+
+    assert.equal(
+      testDataHelpers.isMockFacility({
+        isTestData: false,
+      }),
+      false
+    );
+
+    assert.equal(
+      testDataHelpers.isMockFacility(
+        {},
+        {
+          isTestData: true,
+        }
+      ),
+      true
+    );
+
+    assert.equal(
+      testDataHelpers.isMockFacility({}),
+      false
+    );
+  }
+);
+
+// 69. 예시 URL 판별
+test(
+  'example URL detection checks the actual hostname',
+  () => {
+    assert.equal(
+      testDataHelpers.isExampleUrl(
+        'https://example.com'
+      ),
+      true
+    );
+
+    assert.equal(
+      testDataHelpers.isExampleUrl(
+        'https://test.example.com'
+      ),
+      true
+    );
+
+    assert.equal(
+      testDataHelpers.isExampleUrl(
+        'https://example.com.fake.org'
+      ),
+      false
+    );
+
+    assert.equal(
+      testDataHelpers.isExampleUrl(
+        'invalid-url'
+      ),
+      false
+    );
+  }
+);
+
+// 70. AI 입력 후 조건 변경 시 입력 출처 유지
+test(
+  'clearing results preserves the LLM input source',
+  () => {
+    const f = fixture({
+      source: 'llm',
+    });
+
+    f.clearResult();
+
+    assert.equal(
+      f.state.source,
+      'llm'
+    );
+  }
+);
+
+// 71. 직접 입력 출처 유지
+test(
+  'clearing results preserves the direct input source',
+  () => {
+    const f = fixture({
+      source: 'direct',
+    });
+
+    f.clearResult();
+
+    assert.equal(
+      f.state.source,
+      'direct'
+    );
+  }
+);
+
+// 72. 이용시간 변경 후 AI 입력 출처 유지
+test(
+  'changing facility time preserves the LLM input source',
+  () => {
+    const f = fixture({
+      source: 'llm',
+    });
+
+    f.handleTimeChange(
+      'facility',
+      '11:00|12:00'
+    );
+
+    assert.equal(
+      f.state.source,
+      'llm'
+    );
+  }
+);
+
+// 73. 여러 시간 정책이 동시에 적용되면 비교 차단
+test(
+  'multiple applicable time policies block comparison',
+  () => {
+    const detail = detailResponse([
+      ...fixedTimeOptions,
+      {
+        sport: 'tennis',
+        selection: 'flexible',
+        open_time: '08:00',
+        close_time: '22:00',
+      },
+    ]);
 
     assert.equal(
       timeHelpers.isValidFacilityTime(
@@ -2052,6 +2781,296 @@ test(
         '12:00'
       ),
       false
+    );
+  }
+);
+
+// 74. 다른 종목의 시간 정책은 적용하지 않음
+test(
+  'time policies for unrelated sports are ignored',
+  () => {
+    const detail = detailResponse([
+      {
+        sport: 'football',
+        selection: 'fixed_slot',
+        slots: [
+          {
+            start_time: '14:00',
+            end_time: '16:00',
+          },
+        ],
+      },
+      ...fixedTimeOptions,
+    ]);
+
+    const options =
+      timeHelpers.getTimeOptions(
+        detail,
+        {},
+        'tennis'
+      );
+
+    assert.equal(options.length, 1);
+
+    assert.equal(
+      options[0].sport,
+      'tennis'
+    );
+
+    assert.equal(
+      timeHelpers.isValidFacilityTime(
+        detail,
+        {},
+        'tennis',
+        '10:00',
+        '12:00'
+      ),
+      true
+    );
+  }
+);
+
+// 75. 검색 정책에 시작시간 제한만 있는 경우
+test(
+  'search policy supports an independent start bound',
+  () => {
+    const facility = flexibleFacility({
+      available_start_time: '08:00',
+      available_end_time: null,
+    });
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '07:00',
+        '09:00'
+      ),
+      false
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '22:00',
+        '24:00'
+      ),
+      true
+    );
+  }
+);
+
+// 76. 검색 정책에 종료시간 제한만 있는 경우
+test(
+  'search policy supports an independent end bound',
+  () => {
+    const facility = flexibleFacility({
+      available_start_time: null,
+      available_end_time: '22:00',
+    });
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '00:00',
+        '02:00'
+      ),
+      true
+    );
+
+    assert.equal(
+      validateFlexible(
+        facility,
+        '21:00',
+        '23:00'
+      ),
+      false
+    );
+  }
+);
+
+// 77. 검색 정책의 최소 이용시간 비교 요청에 적용
+test(
+  'comparison rejects time below the search policy minimum',
+  async () => {
+    const f = fixture({
+      searchResults: [
+        {
+          id: 'facility',
+          facility_id: 'facility',
+          name: '테스트 시설',
+          sport: 'tennis',
+
+          ...flexibleFacility({
+            min_minutes: 60,
+          }),
+        },
+      ],
+
+      facilityDetails: {
+        facility: detailResponse([]),
+      },
+
+      facilityTimes: {
+        facility: '10:00|10:30',
+      },
+    });
+
+    await f.handleCompare();
+
+    assert.equal(
+      f.pending.length,
+      0
+    );
+
+    assert.equal(
+      f.state.loading,
+      false
+    );
+
+    assert.notEqual(
+      f.state.error,
+      ''
+    );
+  }
+);
+
+// 78. 검색 정책을 충족하는 비교 요청 허용
+test(
+  'comparison accepts time satisfying search policy restrictions',
+  async () => {
+    const f = fixture({
+      searchResults: [
+        {
+          id: 'facility',
+          facility_id: 'facility',
+          name: '테스트 시설',
+          sport: 'tennis',
+
+          ...flexibleFacility({
+            min_minutes: 60,
+            max_minutes: 120,
+            step_minutes: 30,
+            daily_limit_minutes: 120,
+          }),
+        },
+      ],
+
+      facilityDetails: {
+        facility: detailResponse([]),
+      },
+
+      facilityTimes: {
+        facility: '10:00|12:00',
+      },
+    });
+
+    const request = f.handleCompare();
+
+    assert.equal(
+      f.pending.length,
+      1
+    );
+
+    assert.equal(
+      f.pending[0].request.conditions.start_time,
+      '10:00'
+    );
+
+    assert.equal(
+      f.pending[0].request.conditions.end_time,
+      '12:00'
+    );
+
+    f.pending[0].resolve(
+      response('valid')
+    );
+
+    await request;
+
+    assert.equal(
+      f.state.results[0].facility_id,
+      'valid'
+    );
+
+    assert.equal(
+      f.state.loading,
+      false
+    );
+  }
+);
+
+// 79. 검색 결과의 휴장 시설은 상세정보가 정상이어도 비교 차단
+test(
+  'comparison rejects closed facilities despite valid detail policies',
+  async () => {
+    const f = fixture({
+      searchResults: [
+        {
+          id: 'facility',
+          facility_id: 'facility',
+          name: '테스트 시설',
+          sport: 'tennis',
+
+          closure: {
+            is_closed: true,
+          },
+
+          time_options: fixedTimeOptions,
+        },
+      ],
+    });
+
+    await f.handleCompare();
+
+    assert.equal(
+      f.pending.length,
+      0
+    );
+
+    assert.equal(
+      f.state.loading,
+      false
+    );
+
+    assert.notEqual(
+      f.state.error,
+      ''
+    );
+  }
+);
+
+// 80. 검색 결과의 규정 충돌 시설 비교 차단
+test(
+  'comparison rejects facilities with conflicting search rules',
+  async () => {
+    const f = fixture({
+      searchResults: [
+        {
+          id: 'facility',
+          facility_id: 'facility',
+          name: '테스트 시설',
+          sport: 'tennis',
+          slot_status: 'rule_conflict',
+          time_options: fixedTimeOptions,
+        },
+      ],
+    });
+
+    await f.handleCompare();
+
+    assert.equal(
+      f.pending.length,
+      0
+    );
+
+    assert.equal(
+      f.state.loading,
+      false
+    );
+
+    assert.notEqual(
+      f.state.error,
+      ''
     );
   }
 );

@@ -3,6 +3,11 @@ import {
   isBlockedFacility,
 } from '../data/facilityTimeOptions'
 
+import {
+  isVirtualFacility as checkVirtualFacility,
+  isMockFacility,
+} from '../data/testData'
+
 function getSportLabel(sport) {
   const labels = {
     tennis: '테니스',
@@ -74,10 +79,10 @@ function formatOperatingHours(hours) {
 }
 
 // 이용시간 규정 안내
-function getSlotMessage(facility, detail) {
+function getSlotMessage(facility) {
   if (
     facility.slot_status === 'rule_conflict' ||
-    detail?.slot_status === 'rule_conflict'
+    facility.time_check?.code === 'rule_conflict'
   ) {
     return '적용 기간이 겹치는 규정이 있습니다. 공식 안내를 확인해 주세요.'
   }
@@ -91,19 +96,12 @@ function getSlotMessage(facility, detail) {
   if (
     unavailableStatuses.includes(
       facility.slot_status
-    ) ||
-    unavailableStatuses.includes(
-      detail?.slot_status
     )
   ) {
     return '선택한 날짜에 적용되는 예약 회차 정보가 없습니다.'
   }
 
-  if (detail) {
-    return '선택한 날짜에 확인된 이용시간 규정이 없습니다. 공식 안내를 확인해 주세요.'
-  }
-
-  return '예약 회차 정보 확인이 필요합니다.'
+  return '선택한 날짜에 확인된 이용시간 규정이 없습니다. 공식 안내를 확인해 주세요.'
 }
 
 function FacilityList({
@@ -135,10 +133,7 @@ function FacilityList({
 
       return (
         selectedIds.includes(id) &&
-        isBlockedFacility(
-          facility,
-          facilityDetails[id]
-        )
+        isBlockedFacility(facility)
       )
     }
   )
@@ -158,8 +153,9 @@ function FacilityList({
     (id) => !facilityDetails[id]
   )
 
-  // 이용 가능한 시간 정책이 없는 시설 확인
-  const hasMissingTimeOptions = facilities.some(
+  // 확인된 시간 정책이 있지만 사용할 수 없는 경우 검사
+  // 시간 정책이 아예 없는 경우에는 비교를 허용
+  const hasInvalidTimeOptions = facilities.some(
     (facility) => {
       const id = facility.id ?? facility.facility_id
 
@@ -185,6 +181,14 @@ function FacilityList({
         facility,
         sport
       )
+
+      if (timeOptions.length === 0) {
+        return false
+      }
+
+      if (timeOptions.length > 1) {
+        return true
+      }
 
       const hasFlexibleOption = timeOptions.some(
         (option) =>
@@ -292,6 +296,18 @@ function FacilityList({
                     option.selection === 'flexible'
                 )
 
+              // 시간 정책이 없는 경우 자유시간 입력 허용
+              const hasNoTimePolicy =
+                timeOptions.length === 0
+
+              // 복수 시간 정책 충돌 확인
+              const hasMultipleTimePolicies =
+                timeOptions.length > 1
+
+              const allowsFlexibleInput =
+                hasNoTimePolicy ||
+                flexibleOptions.length > 0
+
               const selectedTime =
                 facilityTimes[facilityId] || ''
 
@@ -300,17 +316,15 @@ function FacilityList({
                 selectedEnd = '',
               ] = selectedTime.split('|')
 
-              // 백엔드 테스트용 가상 시설
-              const isVirtualFacility =
-                facilityId === 'F001'
-
-              // 개발용 Mock 데이터
+              // 개발용 Mock 데이터 판별
               const isMockData =
-                !isVirtualFacility &&
-                (
-                  facility.isTestData === true ||
-                  detail?.isTestData === true
-                )
+                isMockFacility(facility, detail)
+
+              // 백엔드 테스트용 가상 시설 판별
+              // 특정 시설 ID에 의존하지 않음
+              const isVirtualFacility =
+                !isMockData &&
+                checkVirtualFacility(facility, detail)
 
               const isTestData =
                 isVirtualFacility || isMockData
@@ -320,13 +334,11 @@ function FacilityList({
                 facility.bookingUrl ??
                 facility.booking_url
 
-              const closure =
-                detail?.closure ??
-                facility.closure
+              // 휴장 정보는 검색 API 응답을 기준으로 사용
+              const closure = facility.closure
 
               const isClosed =
-                facility.closure?.is_closed === true ||
-                detail?.closure?.is_closed === true
+                closure?.is_closed === true
 
               const closureRules =
                 Array.isArray(closure?.matched_rules)
@@ -337,12 +349,10 @@ function FacilityList({
 
               const hasRuleConflict =
                 facility.slot_status === 'rule_conflict' ||
-                detail?.slot_status === 'rule_conflict'
+                facility.time_check?.code === 'rule_conflict'
 
-              const blocked = isBlockedFacility(
-                facility,
-                detail
-              )
+              const blocked =
+                isBlockedFacility(facility)
 
               const operatingHours =
                 detail?.operating_hours ??
@@ -579,8 +589,24 @@ function FacilityList({
                         <p role="status">
                           시설 상세정보 확인이 필요합니다.
                         </p>
-                      ) : flexibleOptions.length > 0 ? (
+                      ) : hasMultipleTimePolicies ? (
+                        <p className="error-message">
+                          여러 이용시간 규정이 적용되어
+                          비교할 수 없습니다.
+                          공식 안내를 확인해 주세요.
+                        </p>
+                      ) : allowsFlexibleInput ? (
                         <>
+                          {hasNoTimePolicy && (
+                            <p className="result-disclaimer">
+                              {getSlotMessage(facility)}
+                              희망 이용시간을 직접 입력하여
+                              요금을 비교할 수 있습니다.
+                              실제 이용 가능 여부는
+                              공식 예약 사이트에서 확인해 주세요.
+                            </p>
+                          )}
+
                           <div className="field">
                             <label
                               htmlFor={`time-${facilityId}`}
@@ -624,54 +650,129 @@ function FacilityList({
                           </div>
 
                           {flexibleOptions.map(
-                            (option, index) => (
-                              <div
-                                key={index}
-                                className="facility-detail-info"
-                              >
-                                {option.open_time &&
-                                option.close_time ? (
-                                  <p>
-                                    이용 가능 시간:{' '}
-                                    {option.open_time}
-                                    {' ~ '}
-                                    {option.close_time}
-                                  </p>
-                                ) : (
-                                  <p>
-                                    운영시간 범위가 확인되지
-                                    않았습니다. 공식 안내를
-                                    확인해 주세요.
-                                  </p>
-                                )}
+                            (option, index) => {
+                              const hasSearchBounds =
+                                Object.hasOwn(
+                                  option,
+                                  'available_start_time'
+                                ) ||
+                                Object.hasOwn(
+                                  option,
+                                  'available_end_time'
+                                )
 
-                                {Array.isArray(
-                                  option.allowed_minutes
-                                ) &&
-                                  option.allowed_minutes
-                                    .length > 0 && (
+                              const availableStart =
+                                hasSearchBounds
+                                  ? option.available_start_time
+                                  : option.open_time
+
+                              const availableEnd =
+                                hasSearchBounds
+                                  ? option.available_end_time
+                                  : option.close_time
+
+                              return (
+                                <div
+                                  key={index}
+                                  className="facility-detail-info"
+                                >
+                                  {availableStart &&
+                                  availableEnd ? (
                                     <p>
-                                      허용 이용시간:{' '}
-                                      {option.allowed_minutes
-                                        .map(
-                                          (minutes) =>
-                                            `${minutes}분`
-                                        )
-                                        .join(', ')}
+                                      이용 가능 시간:{' '}
+                                      {availableStart}
+                                      {' ~ '}
+                                      {availableEnd}
                                     </p>
+                                  ) : (
+                                    <>
+                                      {availableStart && (
+                                        <p>
+                                          이용 가능 시작시간:{' '}
+                                          {availableStart}
+                                        </p>
+                                      )}
+
+                                      {availableEnd && (
+                                        <p>
+                                          이용 가능 종료시간:{' '}
+                                          {availableEnd}
+                                        </p>
+                                      )}
+
+                                      <p>
+                                        운영시간 범위가 모두
+                                        확인되지 않았습니다.
+                                        공식 안내를 확인해 주세요.
+                                      </p>
+                                    </>
                                   )}
 
-                                {Number.isInteger(
-                                  option.max_minutes
-                                ) &&
-                                  option.max_minutes > 0 && (
-                                    <p>
-                                      최대 이용시간:{' '}
-                                      {option.max_minutes}분
-                                    </p>
-                                  )}
-                              </div>
-                            )
+                                  {Array.isArray(
+                                    option.allowed_minutes
+                                  ) &&
+                                    option.allowed_minutes
+                                      .length > 0 && (
+                                      <p>
+                                        허용 이용시간:{' '}
+                                        {option.allowed_minutes
+                                          .map(
+                                            (minutes) =>
+                                              `${minutes}분`
+                                          )
+                                          .join(', ')}
+                                      </p>
+                                    )}
+
+                                  {Number.isInteger(
+                                    option.min_minutes
+                                  ) &&
+                                    option.min_minutes > 0 && (
+                                      <p>
+                                        최소 이용시간:{' '}
+                                        {option.min_minutes}분
+                                      </p>
+                                    )}
+
+                                  {Number.isInteger(
+                                    option.max_minutes
+                                  ) &&
+                                    option.max_minutes > 0 && (
+                                      <p>
+                                        최대 이용시간:{' '}
+                                        {option.max_minutes}분
+                                      </p>
+                                    )}
+
+                                  {Number.isInteger(
+                                    option.step_minutes
+                                  ) &&
+                                    option.step_minutes > 0 && (
+                                      <p>
+                                        시작시간 선택 간격:{' '}
+                                        {option.step_minutes}분
+                                      </p>
+                                    )}
+
+                                  {Number.isInteger(
+                                    option.daily_limit_minutes
+                                  ) &&
+                                    option.daily_limit_minutes > 0 && (
+                                      <>
+                                        <p>
+                                          하루 이용시간 한도:{' '}
+                                          {option.daily_limit_minutes}분
+                                        </p>
+
+                                        <small>
+                                          기존 예약 이력은
+                                          반영되지 않습니다.
+                                        </small>
+                                      </>
+                                    )}
+                                </div>
+                              )
+                            }
                           )}
 
                           {slots.length > 0 && (
@@ -764,14 +865,11 @@ function FacilityList({
                       ) : (
                         <>
                           <p className="error-message">
-                            {getSlotMessage(
-                              facility,
-                              detail
-                            )}
+                            {getSlotMessage(facility)}
                           </p>
 
                           <small>
-                            이용시간 규정을 확인할 수 없어
+                            확인된 이용시간 규정을 사용할 수 없어
                             비교가 제한됩니다.
                             비교 대상에서 제외해 주세요.
                           </small>
@@ -817,9 +915,10 @@ function FacilityList({
             </p>
           )}
 
-          {hasMissingTimeOptions && (
+          {hasInvalidTimeOptions && (
             <p className="error-message" role="alert">
-              이용시간 규정이 확인되지 않은 시설이 있습니다.
+              이용시간 규정에 충돌이 있거나
+              확인된 규정을 사용할 수 없는 시설이 있습니다.
               해당 시설을 비교 대상에서 제외해 주세요.
             </p>
           )}
@@ -840,7 +939,7 @@ function FacilityList({
               hasPendingDetails ||
               hasDetailErrors ||
               hasMissingDetails ||
-              hasMissingTimeOptions ||
+              hasInvalidTimeOptions ||
               hasBlockedSelection
             }
           >

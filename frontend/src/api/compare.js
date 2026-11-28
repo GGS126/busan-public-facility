@@ -112,13 +112,21 @@ async function requestAPI(path, options = {}) {
   )
 
   try {
+    const headers = new Headers(fetchOptions.headers)
+
+    // JSON 요청 본문이 있는 경우에만 Content-Type 설정
+    // GET 요청에는 불필요한 Content-Type을 추가하지 않음
+    if (
+      typeof fetchOptions.body === 'string' &&
+      !headers.has('Content-Type')
+    ) {
+      headers.set('Content-Type', 'application/json')
+    }
+
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...fetchOptions,
       signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...fetchOptions.headers,
-      },
+      headers,
     })
 
     const contentType =
@@ -251,6 +259,10 @@ function createMockResult(facilityId) {
   return {
     facility_id: facilityId,
     facility_name: names[facilityId] || facilityId,
+
+    // Mock 비교 결과임을 명시
+    isTestData: true,
+
     fee: {
       status: 'needs_review',
       items: [],
@@ -318,11 +330,6 @@ export async function getSearchOptions() {
   }
 
   return requestAPI('/api/facilities/options')
-}
-
-// 기존 선택지 조회 함수 호환
-export async function getOptions() {
-  return getSearchOptions()
 }
 
 // 시설 상세정보 API

@@ -1,40 +1,11 @@
-// 30분 단위 이용시간 목록 생성
-const timeOptions = Array.from({ length: 48 }, (_, index) => {
-  const hour = String(Math.floor(index / 2)).padStart(2, '0')
-  const minute = index % 2 === 0 ? '00' : '30'
+import {
+  CANCELLATION_OPTIONS,
+} from '../data/constants'
 
-  return `${hour}:${minute}`
-})
-
-// 취소 및 미이용 환불 사유
-const cancellationOptions = [
-  { code: 'none', label: '선택 안 함' },
-  { code: 'user_cancel', label: '사용자 취소' },
-  { code: 'rain_same_day', label: '당일 우천' },
-  { code: 'rain_unused', label: '우천으로 미이용' },
-  {
-    code: 'force_majeure_or_city_event',
-    label: '천재지변·부산시 행사',
-  },
-]
-
-// 오늘 날짜 반환
-function getToday() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-
-  return `${year}-${month}-${day}`
-}
-
-function withSelectedTime(time) {
-  if (!time || time === '24:00' || timeOptions.includes(time)) {
-    return timeOptions
-  }
-
-  return [...timeOptions, time].sort()
-}
+import {
+  getToday,
+  withSelectedTime,
+} from '../data/dateTime'
 
 function SearchForm({
   sport,
@@ -135,6 +106,9 @@ function SearchForm({
   const sports = options?.sports ?? []
   const districts = options?.districts ?? []
   const discountOptions = options?.discount_types ?? []
+
+  // 한국 표준시(KST) 기준 오늘 날짜
+  const today = getToday()
 
   const unavailable =
     optionsLoading || Boolean(optionsError)
@@ -320,6 +294,7 @@ function SearchForm({
           <input
             id="date"
             type="date"
+            min={today}
             value={date}
             aria-invalid={Boolean(getFieldError('date'))}
             aria-describedby={
@@ -771,7 +746,7 @@ function SearchForm({
                 setCancellationReason(e.target.value)
               }
             >
-              {cancellationOptions.map((item) => (
+              {CANCELLATION_OPTIONS.map((item) => (
                 <option
                   key={item.code}
                   value={item.code}
@@ -797,13 +772,13 @@ function SearchForm({
               <input
                 id="cancel-date"
                 type="date"
-                min={getToday()}
+                min={today}
                 max={date || undefined}
                 value={cancelDate}
                 disabled={
                   unavailable ||
                   !date ||
-                  date < getToday()
+                  date < today
                 }
                 required
                 aria-invalid={Boolean(cancellationError)}

@@ -1,3 +1,9 @@
+import {
+  isTestSource,
+  isVirtualFacility as checkVirtualFacility,
+  isMockFacility,
+} from '../data/testData'
+
 function formatWon(value) {
   return typeof value === 'number' && Number.isFinite(value)
     ? `${value.toLocaleString('ko-KR')}원`
@@ -74,30 +80,6 @@ function getFacility(result, facilities) {
     (item) =>
       item.id === result.facility_id ||
       item.facility_id === result.facility_id
-  )
-}
-
-function isExampleUrl(url) {
-  if (typeof url !== 'string' || !url.trim()) {
-    return false
-  }
-
-  try {
-    const hostname = new URL(url).hostname.toLowerCase()
-
-    return (
-      hostname === 'example.com' ||
-      hostname.endsWith('.example.com')
-    )
-  } catch {
-    return false
-  }
-}
-
-function isTestSource(source) {
-  return (
-    source?.license === '가상 데이터' ||
-    isExampleUrl(source?.url)
   )
 }
 
@@ -450,17 +432,15 @@ function FeeResult({ results, facilities = [] }) {
 
             const facility = getFacility(result, facilities)
 
-            // 백엔드 테스트용 가상 시설
-            const isVirtualFacility =
-              result.facility_id === 'F001'
-
-            // 개발용 Mock 데이터
+            // 개발용 Mock 데이터 판별
             const isMockData =
-              !isVirtualFacility &&
-              (
-                facility?.isTestData === true ||
-                result.isTestData === true
-              )
+              isMockFacility(facility, result)
+
+            // 백엔드 테스트용 가상 시설 판별
+            // 특정 시설 ID에 의존하지 않음
+            const isVirtualFacility =
+              !isMockData &&
+              checkVirtualFacility(facility, result)
 
             const isTestData =
               isVirtualFacility || isMockData

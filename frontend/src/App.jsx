@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+
 import {
   compareFacilities,
   getSearchOptions,
@@ -7,10 +8,19 @@ import {
 } from './api/compare'
 
 import {
-  toMinutes,
   isBlockedFacility,
   isValidFacilityTime,
 } from './data/facilityTimeOptions'
+
+import {
+  BUSAN_DISTRICTS,
+  CANCELLATION_REASONS,
+} from './data/constants'
+
+import {
+  getToday,
+  toMinutes,
+} from './data/dateTime'
 
 import Header from './components/Header'
 import HeroBanner from './components/HeroBanner'
@@ -19,44 +29,6 @@ import NaturalLanguageInput from './components/NaturalLanguageInput'
 import FacilityList from './components/FacilityList'
 import FeeResult from './components/FeeResult'
 import './App.css'
-
-// 부산 전체 행정구역
-const BUSAN_DISTRICTS = [
-  '중구',
-  '서구',
-  '동구',
-  '영도구',
-  '부산진구',
-  '동래구',
-  '남구',
-  '북구',
-  '해운대구',
-  '사하구',
-  '금정구',
-  '강서구',
-  '연제구',
-  '수영구',
-  '사상구',
-  '기장군',
-]
-
-// 취소 및 미이용 환불 사유
-const CANCELLATION_REASONS = [
-  'user_cancel',
-  'rain_same_day',
-  'rain_unused',
-  'force_majeure_or_city_event',
-]
-
-// 오늘 날짜 반환
-function getToday() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-
-  return `${year}-${month}-${day}`
-}
 
 // 날짜 형식 및 실제 날짜 유효성 확인
 function isValidDate(value) {
@@ -324,6 +296,8 @@ function App() {
   const [cancelDate, setCancelDate] =
     useState('')
 
+  // 이용조건 입력 출처
+  // AI 분석 결과를 수정하더라도 llm 출처 유지
   const [source, setSource] = useState('direct')
 
   // 이용조건 선택지 상태
@@ -491,6 +465,7 @@ function App() {
   }
 
   // 입력 조건 변경 시 검색 및 비교 결과 초기화
+  // 이용조건 입력 출처는 변경하지 않음
   function clearResult() {
     searchRequest.current += 1
     detailRequests.current = {}
@@ -510,7 +485,7 @@ function App() {
     resetComparison()
   }
 
-  // 직접 입력으로 지역 변경
+  // 직접 입력 폼에서 지역 변경
   function handleDistrictChange(value) {
     if (value === 'multiple') {
       return
@@ -633,6 +608,7 @@ function App() {
       return '이용 날짜를 올바르게 입력해 주세요.'
     }
 
+    // 한국 시간(KST) 기준 날짜 검증
     if (date < getToday()) {
       return '지난 날짜는 선택할 수 없습니다.'
     }
@@ -811,6 +787,7 @@ function App() {
         return '취소일을 올바르게 입력해 주세요.'
       }
 
+      // 한국 시간(KST) 기준 취소일 검증
       if (cancelDate < getToday()) {
         return '지난 날짜에 취소한 경우는 계산할 수 없습니다.'
       }
@@ -871,6 +848,7 @@ function App() {
               end_time: endTime,
             }
           : {}),
+
         source,
       })
 
@@ -1004,6 +982,7 @@ function App() {
       }))
 
       // 희망 이용시간이 시설 규정과 일치하면 자동 선택
+      // 시간 정책이 없는 경우 기본 시간 검증만 수행
       if (
         startTime &&
         endTime &&
@@ -1093,12 +1072,8 @@ function App() {
       return
     }
 
-    if (
-      isBlockedFacility(
-        facility,
-        facilityDetails[id]
-      )
-    ) {
+    // 휴장 및 규정 충돌은 검색 API 응답 기준으로 확인
+    if (isBlockedFacility(facility)) {
       setCompareError(
         '휴장 또는 이용시간 규정 충돌로 비교할 수 없는 시설입니다.'
       )
@@ -1136,12 +1111,8 @@ function App() {
       return
     }
 
-    if (
-      isBlockedFacility(
-        facility,
-        facilityDetails[id]
-      )
-    ) {
+    // 상세 API에 없는 휴장 및 규정 충돌 필드는 검사하지 않음
+    if (isBlockedFacility(facility)) {
       setCompareError(
         '휴장 또는 이용시간 규정 충돌로 비교할 수 없는 시설입니다.'
       )
@@ -1175,6 +1146,8 @@ function App() {
     }
 
     clearResult()
+
+    // AI 분석 결과를 적용하면 llm 출처 설정
     setSource('llm')
 
     const requestedSport =
@@ -1287,7 +1260,9 @@ function App() {
 
   // 직접 입력 영역으로 이동
   function handleDirectInput() {
+    // 명시적으로 직접 입력을 선택한 경우에만 출처 변경
     setSource('direct')
+
     clearResult()
 
     document
@@ -1400,9 +1375,8 @@ function App() {
         return
       }
 
-      if (
-        isBlockedFacility(facility, detail)
-      ) {
+      // 검색 API 응답을 기준으로 휴장 및 규정 충돌 확인
+      if (isBlockedFacility(facility)) {
         setCompareError(
           `${facility.name}은 휴장 또는 이용시간 규정 충돌로 비교할 수 없습니다.`
         )
@@ -1413,6 +1387,8 @@ function App() {
       const [selectedStart, selectedEnd] =
         facilityTimes[id].split('|')
 
+      // 공통 시간 정책 검증
+      // 시간 정책이 없으면 기본 시간 검증 후 비교 허용
       if (
         !isValidFacilityTime(
           detail,
@@ -1480,6 +1456,7 @@ function App() {
                 ? { cancellation }
                 : {}),
 
+              // AI 분석 후 조건을 수정하더라도 llm 유지
               source,
             },
           }
@@ -1594,12 +1571,7 @@ function App() {
 
           options={{
             ...options,
-            districts: [
-              ...new Set([
-                ...options.districts,
-                ...districts,
-              ]),
-            ],
+            districts: BUSAN_DISTRICTS,
           }}
 
           optionsLoading={optionsLoading}
@@ -1667,10 +1639,7 @@ function App() {
           error={error}
           fieldErrors={fieldErrors}
 
-          clearResult={() => {
-            setSource('direct')
-            clearResult()
-          }}
+          clearResult={clearResult}
         />
 
         <FacilityList

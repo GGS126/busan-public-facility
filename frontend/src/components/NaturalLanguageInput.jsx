@@ -1,41 +1,10 @@
 import { useState } from 'react'
 import { parseNaturalLanguage } from '../api/compare'
 
-function getToday() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-
-  return `${year}-${month}-${day}`
-}
-
-function normalizeTime(value) {
-  if (typeof value !== 'string') {
-    return ''
-  }
-
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value)
-
-  if (!match) {
-    return ''
-  }
-
-  const hour = Number(match[1])
-  const minute = Number(match[2])
-
-  if (
-    hour < 0 ||
-    hour > 24 ||
-    minute < 0 ||
-    minute > 59 ||
-    (hour === 24 && minute !== 0)
-  ) {
-    return ''
-  }
-
-  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
-}
+import {
+  getToday,
+  normalizeTime,
+} from '../data/dateTime'
 
 function getInitialConditions() {
   return {
@@ -375,6 +344,7 @@ function NaturalLanguageInput({
       return
     }
 
+    // 한국 표준시(KST) 기준 날짜 검증
     if (conditions.date < getToday()) {
       setMessage('지난 날짜는 선택할 수 없습니다.')
       return
