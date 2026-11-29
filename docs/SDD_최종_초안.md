@@ -116,8 +116,8 @@ flowchart LR
 
 | 구분 | 사용 기술 | 비고 |
 |---|---|---|
-| 프론트엔드 | React, JavaScript(JSX), Vite, ESLint | 버전은 `frontend/package.json` 기준으로 채울 것 |
-| 백엔드 | Python, FastAPI, Pydantic, Uvicorn | `backend/requirements.txt` |
+| 프론트엔드 | React 19.3.1, JavaScript(JSX), Vite 8.3.6, ESLint 10.14.0 / Node.js 24 | `frontend/package-lock.json`, CI |
+| 백엔드 | Python 3.13, FastAPI 0.162.0, Pydantic 2.14.3, Uvicorn 0.54.0 | `backend/requirements.txt` |
 | DB | SQLite (스키마 `database/schema.sql`) | 테이블 12개, 뷰 2개 (`database/facilities.sqlite3`) |
 | LLM | Google Gemini (`GEMINI_MODEL` 환경변수, 기본값은 `gemini_extractor.DEFAULT_MODEL`) | JSON 스키마 출력, 타임아웃, 재시도 1회, 동시 4건·분당 15건 제한 |
 | 테스트 | pytest(백엔드·DB), 프론트 `node:test` | — |
@@ -141,7 +141,7 @@ flowchart LR
 
 | ID | 메서드·경로 | 입력 | 출력 | 상태 |
 |---|---|---|---|---|
-| API-01 | `POST /api/query/parse` | `{query}` (500자 이내) | `status`(ok / need_more / llm_failed), `conditions`, `missing`, `questions`, `message` | 구현 |
+| API-01 | `POST /api/query/parse` | `{query}` (500자 이내) | `status`(ok / need_more / llm_failed), `conditions`, `missing_fields`, `questions`, `message` | 구현 |
 | API-02 | `POST /api/facilities/search` | `{conditions}` (종목, 지역, 날짜, 시간 선택) | `results[]`(시설, `time_options`, `time_check`, `closure`), `alternatives` | 구현 |
 | API-03 | `GET /api/facilities/{id}?date=` | 시설 ID, 이용일 | 주소·연락처·운영시간·휴장 안내·예약 URL·`time_options`·출처 | 구현 |
 | API-04 | `POST /api/explain` | — | — | **미구현** |
@@ -447,11 +447,15 @@ sequenceDiagram
   U->>UI: 시설·회차 선택, (선택) 취소 사유·취소일
   UI->>API: POST /api/compare {facility_ids, conditions}
   API->>V: RequestConditions 검증 (시간 순서, 지난 날짜, 감면 인원, 취소일)
-  alt 검증 실패
-    V-->>API: RequestValidationError
+  V-->>API: 검증 결과
+  API->>API: check_against_options (종목·감면 코드), facility_ids 존재 확인
+  alt 입력 검증 실패
     API-->>UI: 400 validation_error + fields[]
-  end
-  API->>API: check_against_options (종목·감면 코드)
+    UI-->>U: 항목별 오류 표시 (비교 종료)
+  else 등록되지 않은 시설
+    API-->>UI: 404 facility_not_found
+    UI-->>U: 오류 안내 (비교 종료)
+  else 검증 통과
   loop 선택한 시설마다 (UC-004 include)
     API->>C: compare_facility(rules, conditions)
     C->>C: 이용일의 규정 기간 1개인지 확인
@@ -472,6 +476,7 @@ sequenceDiagram
   end
   API-->>UI: 200 {results[]}
   UI-->>U: 요금·확인 필요 사유·환불·증빙·출처·예약 링크
+  end
 ```
 
 ### 4.4 시퀀스 다이어그램 — UC-002 자연어 질의 파싱
@@ -505,7 +510,7 @@ sequenceDiagram
     P->>P: 선택지·날짜·시간 순서 검증, 누락 항목 질문 생성
     P-->>API: ok / need_more
   end
-  API-->>UI: status, conditions, missing, questions
+  API-->>UI: status, conditions, missing_fields, questions
   alt llm_failed
     UI-->>U: 입력 유지하고 직접 입력으로 전환
   else ok / need_more

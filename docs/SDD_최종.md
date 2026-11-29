@@ -258,7 +258,7 @@ flowchart LR
 
 | ID | 메서드·경로 | 입력 | 출력 | 처리 컴포넌트 | 유스케이스 | 상태 |
 |---|---|---|---|---|---|---|
-| API-01 | `POST /api/query/parse` | `{query}` (500자 이내) | `status`(ok / need_more / llm_failed), `conditions`, `missing`, `questions`, `message` | COMP-03, 04, 11 | UC-002 | 구현 |
+| API-01 | `POST /api/query/parse` | `{query}` (500자 이내) | `status`(ok / need_more / llm_failed), `conditions`, `missing_fields`, `questions`, `message` | COMP-03, 04, 11 | UC-002 | 구현 |
 | API-02 | `POST /api/facilities/search` | `{conditions}` (종목, 지역, 날짜, 시간) | `results[]`(시설, `time_options`, `time_check`, `closure`), `alternatives` | COMP-04, 05, 10 | UC-003 | 구현 |
 | API-03 | `GET /api/facilities/{id}?date=` | 시설 ID, 이용일 | 주소·연락처·운영시간·휴장 안내·예약 URL·`time_options`·출처 | COMP-05, 10 | UC-003, UC-007 | 구현 |
 | API-04 | `POST /api/explain` | — | — | COMP-09 | — (FR-013) | 미구현 |
@@ -754,11 +754,15 @@ sequenceDiagram
   U->>UI: 시설·회차 선택, (선택) 취소 사유·취소일
   UI->>API: POST /api/compare {facility_ids, conditions}
   API->>V: RequestConditions 검증 (시간 순서, 지난 날짜, 감면 인원, 취소일)
-  alt 검증 실패
-    V-->>API: RequestValidationError
+  V-->>API: 검증 결과
+  API->>API: check_against_options (종목·감면 코드), facility_ids 존재 확인
+  alt 입력 검증 실패
     API-->>UI: 400 validation_error + fields[]
-  end
-  API->>API: check_against_options (종목·감면 코드)
+    UI-->>U: 항목별 오류 표시 (비교 종료)
+  else 등록되지 않은 시설
+    API-->>UI: 404 facility_not_found
+    UI-->>U: 오류 안내 (비교 종료)
+  else 검증 통과
   loop 선택한 시설마다 (UC-004 include)
     API->>C: compare_facility(rules, conditions)
     C->>C: 이용일의 규정 기간 1개인지 확인
@@ -779,6 +783,7 @@ sequenceDiagram
   end
   API-->>UI: 200 {results[]}
   UI-->>U: 요금·확인 필요 사유·환불·증빙·출처·예약 링크
+  end
 ```
 
 그림 7. UC-005 시퀀스 다이어그램 · 시설별 비교와 취소 환불
@@ -816,7 +821,7 @@ sequenceDiagram
     P->>P: 선택지·날짜·시간 순서 검증, 누락 항목 질문 생성
     P-->>API: ok / need_more
   end
-  API-->>UI: status, conditions, missing, questions
+  API-->>UI: status, conditions, missing_fields, questions
   alt llm_failed
     UI-->>U: 입력 유지하고 직접 입력으로 전환
   else ok / need_more
