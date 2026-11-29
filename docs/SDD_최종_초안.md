@@ -1,7 +1,7 @@
 # SDD 최종본 초안 — 2장 아키텍처 · 4장 UML
 
-> 기준: `origin/develop` `2bbc0f8` (#33 병합 직후). 다이어그램은 Mermaid로 썼다. GitHub·VS Code에서 바로 보이고, docx에 넣을 때는 https://mermaid.live 에서 PNG/SVG로 내보낸다.
-> 표시: **[변경]** v0.1에서 바뀐 내용, **[미구현]** 설계했지만 구현하지 않은 내용, **[리뷰 중]** PR이 아직 병합되지 않은 내용.
+> 기준: `origin/develop` `4388bfa` (#35~#37 병합 직후, #34 프론트 API 연동은 미병합). 다이어그램은 Mermaid로 썼다. GitHub·VS Code에서 바로 보이고, docx에 넣을 때는 https://mermaid.live 에서 PNG/SVG로 내보낸다.
+> 표시: **[변경]** v0.1에서 바뀐 내용, **[미구현]** 설계했지만 구현하지 않은 내용.
 
 ---
 
@@ -19,8 +19,8 @@
 | 정기 휴장 | 언급 없음 | **[변경]** 요금 계산 전에 휴장일 판정 | 휴장일에 요금이 나오는 오류 방지 |
 | 시간 선택 | 시작·종료 시각 | 고정 회차(`fixed_slot`) / 자유 선택(`flexible_interval`) 두 방식 | 시설마다 예약 단위가 다름 |
 | 로깅(COMP-13) | 별도 컴포넌트 | Python `logging`으로 각 모듈에서 기록, 요청 본문은 기록 안 함 | 규모상 별도 모듈 불필요 |
-| 배포 | Docker, 무료 호스팅 | Docker + Render **[리뷰 중: #36]** | — |
-| CI | GitHub Actions + pytest | Windows·Ubuntu 백엔드, 프론트 CI **[리뷰 중: #35]** | — |
+| 배포 | Docker, 무료 호스팅 | Docker + Render (#36) | — |
+| CI | GitHub Actions + pytest | Windows·Ubuntu 백엔드, 프론트 린트·빌드, 컨테이너 검사 (#35, #36) | — |
 
 ---
 
@@ -80,7 +80,7 @@ flowchart LR
     REPO["COMP-10 규정 저장소<br/>repository.py (시작 시 메모리 적재)"]
   end
 
-  DB[("SQLite<br/>facilities.db")]
+  DB[("SQLite<br/>facilities.sqlite3")]
   HOL[["holidays_kr.json<br/>공휴일 달력"]]
   GEM(["Google Gemini API"])
 
@@ -118,11 +118,11 @@ flowchart LR
 |---|---|---|
 | 프론트엔드 | React, JavaScript(JSX), Vite, ESLint | 버전은 `frontend/package.json` 기준으로 채울 것 |
 | 백엔드 | Python, FastAPI, Pydantic, Uvicorn | `backend/requirements.txt` |
-| DB | SQLite (스키마 `database/schema.sql`) | 테이블 11개, 뷰 2개 |
+| DB | SQLite (스키마 `database/schema.sql`) | 테이블 12개, 뷰 2개 (`database/facilities.sqlite3`) |
 | LLM | Google Gemini (`GEMINI_MODEL` 환경변수, 기본값은 `gemini_extractor.DEFAULT_MODEL`) | JSON 스키마 출력, 타임아웃, 재시도 1회, 동시 4건·분당 15건 제한 |
 | 테스트 | pytest(백엔드·DB), 프론트 `node:test` | — |
-| 협업·CI | GitHub, GitHub Actions | **[리뷰 중: #35]** |
-| 배포 | Docker, Render | **[리뷰 중: #36]** |
+| 협업·CI | GitHub, GitHub Actions | #35 |
+| 배포 | Docker, Render | #36 |
 
 ### 2.6 NFR 대응 — 구현 근거 보강
 
@@ -590,4 +590,4 @@ stateDiagram-v2
 | 자연어 파싱 | `backend/tests/test_query_parse.py` |
 | DB 규정·정답 사례 | `backend/tests/test_sqlite_rules.py`, `database/test_compare_api.py`, `test_discount_followup_db.py`, `database/*test_cases.json` |
 
-이슈 #29 기준 수치: 백엔드 382개, DB 18개 통과(#35 CI). #35~#37과 #34를 로컬에서 합쳐 425개 전부 통과. **최종 develop에서 다시 실행한 수치로 바꿔 넣을 것.**
+develop `4388bfa` 기준 수치: 백엔드 417개, DB 18개, DB 감사 3개, 프론트 단위 8개 전부 통과, GitHub CI 통과. #34가 병합되면 프론트 단위 테스트가 80개로 늘어나므로 그때 다시 실행해 바꿔 넣는다.
