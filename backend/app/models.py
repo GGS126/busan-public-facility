@@ -20,6 +20,10 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 KST = timezone(timedelta(hours=9))
+
+
+def today_kst():
+    return datetime.now(KST).date()
 BUSAN_DISTRICTS = ("중구", "서구", "동구", "영도구", "부산진구", "동래구", "남구", "북구", "해운대구",
                    "사하구", "금정구", "강서구", "연제구", "수영구", "사상구", "기장군")
 
@@ -157,14 +161,14 @@ class RequestConditions(Conditions):
     @field_validator("date")
     @classmethod
     def not_in_past(cls, value: CalendarDate) -> CalendarDate:
-        validate_not_past(value, datetime.now(KST).date())
+        validate_not_past(value, today_kst())
         return value
 
     @field_validator("cancellation")
     @classmethod
     def cancel_not_in_past(cls, value: Cancellation | None) -> Cancellation | None:
         # 이미 지난 날 취소했다고 가정하면 지금은 받을 수 없는 환불을 안내하게 된다.
-        if value is not None and value.cancel_date is not None and value.cancel_date < datetime.now(KST).date():
+        if value is not None and value.cancel_date is not None and value.cancel_date < today_kst():
             raise PydanticCustomError("invalid_cancellation", "지난 날짜에 취소한 경우는 계산할 수 없습니다.")
         return value
 
@@ -547,7 +551,7 @@ class FacilitySearchConditions(BaseModel):
     @field_validator("date")
     @classmethod
     def not_in_past(cls, value: CalendarDate) -> CalendarDate:
-        validate_not_past(value, datetime.now(KST).date())
+        validate_not_past(value, today_kst())
         return value
 
     @model_validator(mode="after")

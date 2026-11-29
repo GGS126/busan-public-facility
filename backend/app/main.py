@@ -18,7 +18,7 @@ from app.detail import facility_detail
 from app.gemini_extractor import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, GeminiExtractor, GeminiHTTPError, GeminiResponseError
 from app.models import (
     KST, CompareRequest, CompareResponse, Conditions, FacilitySearchRequest, OptionsResponse,
-    QueryParseRequest, QueryParseResponse, to_minutes, FacilityDetail, FacilityRules, IsoDate, RuleData,
+    QueryParseRequest, QueryParseResponse, to_minutes, FacilityDetail, FacilityRules, IsoDate, RuleData, today_kst,
 )
 from app.options import build_options
 from app.query_parser import parse_query
@@ -255,7 +255,7 @@ def parse_with_options(request: QueryParseRequest, catalog: OptionsResponse) -> 
                 gemini_slots.release()
         return None
 
-    result = parse_query(request.query, today=datetime.now(KST).date(), extract=extract, catalog=catalog)
+    result = parse_query(request.query, today=today_kst(), extract=extract, catalog=catalog)
     if limited:
         result["message"] = "자연어 요청이 많습니다. 잠시 후 다시 시도하거나 직접 입력해 주세요."
     if result["status"] == "llm_failed":
@@ -316,7 +316,7 @@ def known_facility(facility_id: str) -> FacilityRules:
 def facility(
     rules: FacilityRules = Depends(known_facility), day: IsoDate | None = Query(default=None, alias="date")
 ) -> FacilityDetail:
-    today = datetime.now(KST).date()
+    today = today_kst()
     if day is not None and day < today:
         raise RequestValidationError(
             [{"type": "past_date", "loc": ("query", "date"), "msg": "지난 날짜는 선택할 수 없습니다."}]
