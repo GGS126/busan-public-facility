@@ -1,0 +1,16 @@
+.git
+.github
+**/node_modules
+**/.venv*
+**/__pycache__
+**/.pytest_cache
+**/.env
+**/.env.*
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.log
+frontend/dist
+docs
+backend/tests
+database/test_*.py
+database/*test_cases.json
