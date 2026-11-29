@@ -1,6 +1,6 @@
 # SDD 최종본 초안 — 2장 아키텍처 · 4장 UML
 
-> 기준: `origin/develop` `4388bfa` (#35~#37 병합 직후, #34 프론트 API 연동은 미병합). 다이어그램은 Mermaid로 썼다. GitHub·VS Code에서 바로 보이고, docx에 넣을 때는 https://mermaid.live 에서 PNG/SVG로 내보낸다.
+> 기준: `origin/develop` `527e045` (#34~#37 모두 병합된 시점). 다이어그램은 Mermaid로 썼다. GitHub·VS Code에서 바로 보이고, docx에 넣을 때는 https://mermaid.live 에서 PNG/SVG로 내보낸다.
 > 표시: **[변경]** v0.1에서 바뀐 내용, **[미구현]** 설계했지만 구현하지 않은 내용.
 
 ---
@@ -590,4 +590,4 @@ stateDiagram-v2
 | 자연어 파싱 | `backend/tests/test_query_parse.py` |
 | DB 규정·정답 사례 | `backend/tests/test_sqlite_rules.py`, `database/test_compare_api.py`, `test_discount_followup_db.py`, `database/*test_cases.json` |
 
-develop `4388bfa` 기준 수치: 백엔드 417개, DB 18개, DB 감사 3개, 프론트 단위 8개 전부 통과, GitHub CI 통과. #34가 병합되면 프론트 단위 테스트가 80개로 늘어나므로 그때 다시 실행해 바꿔 넣는다.
+develop `527e045` 기준 수치: 백엔드 417개, DB 18개, DB 감사 41개, 프론트 단위 80개 전부 통과, GitHub CI 통과.
