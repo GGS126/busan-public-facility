@@ -11,6 +11,7 @@ import {
 function getSportLabel(sport) {
   const labels = {
     tennis: '테니스',
+    soccer: '축구',
     futsal: '풋살',
   }
 
