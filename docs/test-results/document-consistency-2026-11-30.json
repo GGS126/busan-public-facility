@@ -1,0 +1,17 @@
+{
+  "baseline_commit": "415bed89184f90dd8eee735b0920bb9971d2595a",
+  "checks": [
+    "SDD Markdown and Word JSON equal actual SQLite API response",
+    "SRS Word version, traceability, data use and fallback text synchronized",
+    "All final document relative links exist",
+    "31 TC IDs point to verified paths and test functions"
+  ],
+  "tested_file_sha256": {
+    "frontend/index.html": "c3f5b29bd2d0fe306e8f59f254d367c060640b54b3bf599cf5757bff87c87c21",
+    "frontend/src/components/FacilityList.jsx": "dc7561f8c2f4789f4c0068092593bf6378bb87cfd95e16be19eece6830ff164f",
+    "scripts/browser-check/compare.cjs": "2307a6e6fcdf51026496959f0f13f2163b8d08402b50153e4ec691b5f286d515",
+    "scripts/browser-check/measurement.cjs": "2af11833f120f4de0ee5ca5c05995ffc15c6cdffda20e3fb5fbfc05b3b9db741"
+  },
+  "word_layout_verified": false,
+  "word_layout_reason": "Packaged renderer cannot locate soffice.exe on Windows"
+}

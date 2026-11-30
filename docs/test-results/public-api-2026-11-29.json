@@ -1,0 +1,409 @@
+{
+  "tested_at": "2026-11-29T09:27:07.478106+00:00",
+  "origin": "https://busan-public-facility.onrender.com",
+  "deployment_commit": "7fa002e",
+  "checks": [
+    {
+      "name": "health",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 270.47
+      }
+    },
+    {
+      "name": "options",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 270.92
+      }
+    },
+    {
+      "name": "detail busan_gudeok_stadium_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 270.55
+      }
+    },
+    {
+      "name": "calculate busan_gudeok_stadium_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 265.35
+      }
+    },
+    {
+      "name": "cancel busan_gudeok_stadium_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 407.13
+      }
+    },
+    {
+      "name": "detail busan_samrak_ecopark_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 290.68
+      }
+    },
+    {
+      "name": "calculate busan_samrak_ecopark_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 233.79
+      }
+    },
+    {
+      "name": "cancel busan_samrak_ecopark_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 345.14
+      }
+    },
+    {
+      "name": "detail busan_hwamyeong_ecopark_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 288.9
+      }
+    },
+    {
+      "name": "calculate busan_hwamyeong_ecopark_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 451.52
+      }
+    },
+    {
+      "name": "cancel busan_hwamyeong_ecopark_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 244.54
+      }
+    },
+    {
+      "name": "detail busan_haeundae_arboretum_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 438.53
+      }
+    },
+    {
+      "name": "calculate busan_haeundae_arboretum_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 242.35
+      }
+    },
+    {
+      "name": "cancel busan_haeundae_arboretum_tennis",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 268.23
+      }
+    },
+    {
+      "name": "detail busan_samrak_ecopark_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 255.51
+      }
+    },
+    {
+      "name": "calculate busan_samrak_ecopark_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 284.01
+      }
+    },
+    {
+      "name": "cancel busan_samrak_ecopark_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 377.99
+      }
+    },
+    {
+      "name": "detail busan_haeundae_arboretum_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 279.84
+      }
+    },
+    {
+      "name": "calculate busan_haeundae_arboretum_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 253.47
+      }
+    },
+    {
+      "name": "cancel busan_haeundae_arboretum_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 248.4
+      }
+    },
+    {
+      "name": "detail busan_hwamyeong_ecopark_night_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 263.08
+      }
+    },
+    {
+      "name": "calculate busan_hwamyeong_ecopark_night_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 289.29
+      }
+    },
+    {
+      "name": "cancel busan_hwamyeong_ecopark_night_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 296.43
+      }
+    },
+    {
+      "name": "detail busan_hwamyeong_ecopark_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 274.07
+      }
+    },
+    {
+      "name": "calculate busan_hwamyeong_ecopark_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 271.33
+      }
+    },
+    {
+      "name": "cancel busan_hwamyeong_ecopark_soccer",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 269.18
+      }
+    },
+    {
+      "name": "batch two facilities",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 257.35
+      }
+    },
+    {
+      "name": "holiday rate",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 438.71
+      }
+    },
+    {
+      "name": "discount one of four",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 326.48
+      }
+    },
+    {
+      "name": "unverified discount rounding",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 278.29
+      }
+    },
+    {
+      "name": "rain no invented refund",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 390.77
+      }
+    },
+    {
+      "name": "same day cancel not allowed",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 450.68
+      }
+    },
+    {
+      "name": "invalid fixed slot",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 282.95
+      }
+    },
+    {
+      "name": "no matching district",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 275.72
+      }
+    },
+    {
+      "name": "past date",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 305.84
+      }
+    },
+    {
+      "name": "reversed time",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 260.22
+      }
+    },
+    {
+      "name": "zero headcount",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 260.18
+      }
+    },
+    {
+      "name": "invalid discount count",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 240.83
+      }
+    },
+    {
+      "name": "lighting exceeds duration",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 243.51
+      }
+    },
+    {
+      "name": "missing cancellation date",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 282.3
+      }
+    },
+    {
+      "name": "cancel after use",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 301.57
+      }
+    },
+    {
+      "name": "unsupported sport",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 247.22
+      }
+    },
+    {
+      "name": "unknown facility",
+      "passed": true,
+      "detail": {
+        "status": 404,
+        "elapsed_ms": 247.64
+      }
+    },
+    {
+      "name": "malformed json",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "elapsed_ms": 265.6
+      }
+    },
+    {
+      "name": "wrong HTTP method",
+      "passed": true,
+      "detail": {
+        "status": 405,
+        "elapsed_ms": 572.95
+      }
+    },
+    {
+      "name": "privacy phone",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 257.16
+      }
+    },
+    {
+      "name": "privacy email",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 251.27
+      }
+    },
+    {
+      "name": "live Gemini relative date",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 1560.88
+      }
+    },
+    {
+      "name": "live Gemini missing date",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 6014.03
+      }
+    },
+    {
+      "name": "live Gemini compact time",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "elapsed_ms": 6935.74
+      }
+    }
+  ],
+  "passed": 50,
+  "total": 50
+}

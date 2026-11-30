@@ -12,6 +12,7 @@ const { candidateDays } = require('./scenario.cjs');
 const { values } = parseArgs({options:{
   url:{type:'string'}, output:{type:'string'}, samples:{type:'string',default:'30'},
   channel:{type:'string',default:'chrome'}, headed:{type:'boolean',default:false},
+  'viewport-width':{type:'string',default:'1440'},
 }});
 if (!values.url) throw new Error('--url is required');
 const url = new URL(values.url);
@@ -20,12 +21,14 @@ if (!['http:','https:'].includes(url.protocol) || url.username || url.password |
 }
 const samples = Number(values.samples);
 if (!Number.isInteger(samples) || samples < 20 || samples > 200) throw new Error('--samples must be 20..200');
+const viewportWidth = Number(values['viewport-width']);
+if (!Number.isInteger(viewportWidth) || viewportWidth < 360 || viewportWidth > 3840) throw new Error('--viewport-width must be 360..3840');
 const root = path.resolve(__dirname, '../..');
 function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.length*p)-1]; }
 
 (async()=>{
   const browser = await chromium.launch({channel:values.channel,headless:!values.headed});
-  const context = await browser.newContext({viewport:{width:1440,height:1080},timezoneId:'Asia/Seoul'});
+  const context = await browser.newContext({viewport:{width:viewportWidth,height:1080},timezoneId:'Asia/Seoul'});
   const page = await context.newPage();
   const errors=[], timings=[], checks=[];
   let realApiCalls=0;
@@ -36,6 +39,7 @@ function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.
   try {
     await page.goto(values.url);
     await page.locator('#sport option[value="tennis"]').waitFor({state:'attached'});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Input page overflows horizontally');
     const today=await page.evaluate(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));
     const calendar=JSON.parse(fs.readFileSync(path.join(root,'backend/data/holidays_kr.json'),'utf8'));
     const ids=['busan_samrak_ecopark_tennis','busan_gudeok_stadium_tennis'];
@@ -66,9 +70,10 @@ function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.
       await card.getByRole('checkbox').check();
       await page.waitForFunction(card=>{
         const slot=card.querySelector('select[id^="time-"]');
-        const inputs=card.querySelectorAll('input[type="time"]');
+        const start=card.querySelector('input[id^="time-"]');
+        const end=card.querySelector('input[id^="end-"]');
         return slot?.value==='08:00|10:00' || (
-          inputs.length>=2 && inputs[0].value==='08:00' && inputs[1].value==='10:00'
+          start?.value==='08:00' && end?.value==='10:00'
         );
       },await card.elementHandle());
     }
@@ -79,12 +84,14 @@ function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.
       await results.getByText('6,000원',{exact:true}).first().waitFor();
       await results.getByText('8,000원',{exact:true}).first().waitFor();
       assert.equal(await results.locator('.comparison-card').count(),2);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Comparison page overflows horizontally');
       return time;
     }
     const first=await measure();
     // First request after page start is reported separately, excluded from warm samples.
     for(let index=0;index<samples;index++) timings.push(await measure());
     checks.push('Two actual DB facilities display 6000/8000 won for every measured comparison');
+    checks.push(`Input and comparison pages have no horizontal overflow at ${viewportWidth}px`);
 
     await page.route('**/api/compare',route=>route.fulfill({
       status:500,json:{error:{code:'internal_error',message:'검증용 서버 오류입니다. 다시 시도해 주세요.'}},
@@ -115,6 +122,7 @@ function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.
       source_commit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
       source_tree_dirty:Boolean(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim()),
       target_origin:url.origin, browser:await browser.version(),headless:!values.headed,
+      viewport:{width:viewportWidth,height:1080},
       platform:os.platform(),release:os.release(),node:process.version,hardware_threads:os.cpus().length,
       timezone:await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone),
       scenario:{date:day,sport:'tennis',time:'08:00-10:00',headcount:4,facility_count:2,discounts:[]},
@@ -123,7 +131,7 @@ function percentile(data, p) { return [...data].sort((a,b)=>a-b)[Math.ceil(data.
       median_ms:percentile(timings,.5),p95_ms:percentile(timings,.95),max_ms:Math.max(...timings),
       criterion:'95% of warm comparison clicks display both calculated facility cards within 3000 ms',
       passed:under/samples>=.95,checks,page_errors:errors,measurements_ms:timings,
-      limits:'Sequential warm desktop browser; not concurrency, mobile, hosting cold-start or final merged-release verification.',
+      limits:'Sequential warm desktop browser at the recorded viewport; not concurrency, a physical mobile device or hosting cold-start. source_commit identifies the test checkout, not the deployed server commit.',
     };
     if(values.output){
       fs.mkdirSync(path.dirname(path.resolve(values.output)),{recursive:true});
