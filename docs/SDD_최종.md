@@ -169,7 +169,7 @@ flowchart LR
 | NFR-003 오류 복구 | LLM 실패 시 직접 입력 전환, 입력 값 유지 | `parse_with_options`: 요청 마감 시간, 형식 오류·5xx 1회 재시도, 실패 시 `llm_failed`. 화면은 상세·비교 실패 시 재시도 제공 | COMP-01, 03, 11 |
 | NFR-004 개인정보 | 민감정보를 LLM에 보내지 않고 저장하지 않음 | `query_parser.SENSITIVE_PATTERN`(주민번호·전화·이메일)이 맞으면 Gemini 호출 안 함 [변경]. 감면은 인원수만 받음. 검증 오류 응답에 입력값을 다시 담지 않음 | COMP-03, 13 |
 | NFR-005 보안 | 브라우저는 백엔드만 호출, 키는 서버 환경변수 | `GEMINI_API_KEY`는 Render 환경변수, 프론트는 `/api/*`만 호출, HTTPS. 환경파일·DB·서버 소스 경로는 외부 접근 시 404 | COMP-02, 11 |
-| NFR-006 이용조건 | 출처에 라이선스·확인일 기록 | `sources.checked_on`·`verification_level` 저장. 이용허락범위 미확인 항목은 비워 두고 화면에 ‘이용허락범위 미확인’으로 표시 | COMP-10, 12 |
+| NFR-006 이용조건 | 출처에 라이선스·확인일 기록 | `sources.checked_on`·`verification_level` 저장. 이용허락범위 미확인 항목은 DB에 비워 두고, API 응답 `sources[].license`에 ‘이용허락범위 미확인’으로 채워 반환. 화면에는 표시하지 않음(출처 링크·확인일만 표시) | COMP-10, 12 |
 | NFR-007 참고용 고지 | 결과 화면 공통 고지 | 결과 영역에 “본 서비스는 참고용 정보를 제공합니다” 고지와 공식 예약 링크 표시 (`FeeResult.jsx`) | COMP-01 |
 | NFR-008 브라우저 호환성 | 반응형 UI, 최신 Chrome·Edge·360px 모바일 | 반응형 CSS(1100/850/480px 구간). Chrome 및 360px 가로 넘침 검사 통과, Edge는 별도 확인 필요 | COMP-01 |
 | NFR-009 사용성 | 조건 입력 → 후보 조회 → 비교 확인 3단계 | 직접/AI 입력 → 검색 → 시설·시간 선택 → 결과 흐름 (5장) | COMP-01 |
@@ -187,7 +187,7 @@ flowchart LR
 | 공휴일 달력 (`backend/data/holidays_kr.json`) | 이용일의 공휴일·명절 여부 | 서버 시작 시 읽음. 달력 범위 밖 날짜는 ‘확인 필요’ | COMP-06, 07 |
 | 공식 정답 사례 (`database/*test_cases.json`) | 공식 요금표·환불 규정으로 만든 입력·기대값 | 테스트 정답으로만 사용 (NFR-002, AC-006) | COMP-06 테스트 |
 
-모든 규정 기간에는 출처 ID·URL·확인일·검증 수준(`verification_level`, 예: `user_transcribed_official`)을 함께 저장하며, 이 값이 결과 화면의 출처 표시(FR-011)로 이어진다. 출처의 이용허락범위(라이선스)는 아직 확인하지 못한 항목이 있어 임의로 확정하지 않고 ‘이용허락범위 미확인’ 상태로 표시한다.
+모든 규정 기간에는 출처 ID·URL·확인일·검증 수준(`verification_level`, 예: `user_transcribed_official`)을 함께 저장한다. 이 중 출처 URL과 확인일이 결과 화면의 출처 표시(FR-011)로 이어지며, 검증 수준은 적재 검사에만 쓴다. 출처의 이용허락범위(라이선스)는 아직 확인하지 못한 항목이 있어 임의로 확정하지 않고 DB에 비워 두며, API 응답의 `sources[].license`에만 ‘이용허락범위 미확인’으로 채워 반환한다. 현재 화면에는 이용허락범위를 표시하지 않는다.
 
 ## 3. 컴포넌트 설계
 
