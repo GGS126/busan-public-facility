@@ -5,8 +5,8 @@
 | 프로젝트명 | 부산 공공시설 이용조건 비교·판정 서비스 |
 | 분반 / 팀 | 소프트웨어공학 02분반 / 5팀 |
 | 작성자 | D 배승환 (아키텍처·서비스 로직), 화면 설계: C 김승일 |
-| 버전 | 최종 (v1.0) |
-| 기준 코드 | `develop` `527e045` (PR #34~#37 병합) |
+| 버전 | 최종 (v1.1) |
+| 기준 코드 | 기능 통합 `527e045`, 최종 문서 통합 `415bed8` 기준으로 11/30 API 예시 재검증 |
 | 참조 문서 | 최종 프로젝트 계획서, 최종 요구사항명세서(SRS) (UC-001~008, UI-01~06, AC-001~017), 테스트 결과서 |
 | 대상 시설 | 테니스장 4곳(해운대수목원·삼락생태공원·구덕운동장·화명생태공원), 축구장 4곳(해운대수목원·삼락생태공원·화명생태공원·화명생태공원 야간) |
 
@@ -16,6 +16,7 @@
 |---|---|---|
 | v0.1 | 2026-11-05 | 중간 산출물: 1장 개요, 2장 아키텍처, 3장 컴포넌트 설계 |
 | v1.0 | 2026-11-29 | 최종본: 구현 결과 반영(아래 표), 4장 상세 설계(UML), 5장 화면 설계(김승일 화면 상세 설계 반영) 추가 |
+| v1.1 | 2026-11-30 | 최종 통합본 대조, API 응답의 results 구조·필수 출처·전체 안내 내용 동기화 |
 
 v0.1 설계에서 구현 과정에 바뀐 내용은 다음과 같다. 본문에서 **[변경]**은 v0.1에서 바뀐 내용, **[미구현]**은 설계했지만 구현하지 않은 내용이다.
 
@@ -286,7 +287,7 @@ UC-004와 UC-005는 같은 API-06을 쓴다. 시설 ID가 1개면 요금 상세(
 
 ### 3.4 핵심 데이터 형식
 
-검색 조건은 직접 입력과 LLM 추출이 같은 형식을 쓰며, `source`로 입력 경로만 구분한다. 아래는 실제 API에 보낸 요청과 응답이다(해운대수목원 테니스장, 평일 20~22시, 4명 중 2명 다자녀 감면, 이용 4일 전 사용자 취소). 응답의 증빙 안내 문장은 길이 때문에 줄였다.
+검색 조건은 직접 입력과 LLM 추출이 같은 형식을 쓰며, `source`로 입력 경로만 구분한다. 아래는 실제 SQLite API로 재검증한 요청과 전체 응답이다(해운대수목원 테니스장, 평일 20~22시, 4명 중 2명 다자녀 감면, 이용 4일 전 사용자 취소). API는 시설 한 곳을 요청해도 results 배열로 반환하며, 취소 환불의 출처는 cancel_refund.source_id에 담는다.
 
 ```json
 {
@@ -304,33 +305,62 @@ UC-004와 UC-005는 같은 API-06을 쓴다. 시설 ID가 1개면 요금 상세(
 
 ```json
 {
-  "facility_id": "busan_haeundae_arboretum_tennis",
-  "facility_name": "해운대수목원 테니스장",
-  "fee": {
-    "status": "calculated",
-    "items": [
-      {"type": "base", "amount": 8000, "rule_id": "haeundae_tennis_2026h2_slot8_weekday", "source_id": "busan_reserve_619_2026h2"},
-      {"type": "lighting", "amount": 20000, "rule_id": "haeundae_tennis_2026h2_slot8_lighting", "source_id": "busan_reserve_619_2026h2", "payment": "prepay"},
-      {"type": "discount", "amount": -2000, "rule_id": "haeundae_tennis_2026h2_multi_child", "source_id": "busan_reserve_619_2026h2", "method": "prepay_refund"}
-    ],
-    "total": 26000, "payment_due": 28000, "online_prepay": 28000, "onsite_payment": 0,
-    "payment_unverified": 0, "expected_refund": 2000, "net_cost_after_refund": 26000,
-    "review_items": []
-  },
-  "terms": {
-    "booking_open": "이용일 14일 전부터 1일 전까지 온라인 신청",
-    "cancel_deadline": "이용일 3일 전까지 온라인 취소",
-    "refund": "3일 전까지 취소 100%, 2일 전 취소 90%, 1일 전 취소 80%, 당일 취소 0%"
-  },
-  "checklist": ["부산 가족사랑카드 또는 주민등록등본 …", "감면 신청 기한: 경기장 이용시간 전 이메일 제출 …"],
-  "checklist_review_items": [],
-  "sources": [{"source_id": "busan_reserve_619_2026h2", "url": "https://reserve.busan.go.kr/rent/view?resveGroupSn=531&progrmSn=619", "checked_at": "2026-11-06", "license": "이용허락범위 미확인"}],
-  "cancel_refund": {
-    "status": "needs_review", "reason": "user_cancel", "days_before": 4, "rate_percent": 100,
-    "refund_amount": null, "cost_after_refund": null,
-    "note": "3일 전까지 취소 100%: 이용일 3일 전까지 온라인 취소",
-    "review_items": [{"code": "amount_unverified", "target": "refund", "reason": "감면을 받는 예약을 취소할 때의 결제·반환 기준이 확인되지 않았습니다.", "source_id": "busan_reserve_619_2026h2"}]
-  }
+  "results": [
+    {
+      "facility_id": "busan_haeundae_arboretum_tennis",
+      "facility_name": "해운대수목원 테니스장",
+      "fee": {
+        "status": "calculated",
+        "items": [
+          {"type": "base", "amount": 8000, "rule_id": "haeundae_tennis_2026h2_slot8_weekday", "source_id": "busan_reserve_619_2026h2"},
+          {"type": "lighting", "amount": 20000, "rule_id": "haeundae_tennis_2026h2_slot8_lighting", "source_id": "busan_reserve_619_2026h2", "payment": "prepay"},
+          {"type": "discount", "amount": -2000, "rule_id": "haeundae_tennis_2026h2_multi_child", "source_id": "busan_reserve_619_2026h2", "method": "prepay_refund"}
+        ],
+        "total": 26000,
+        "payment_due": 28000,
+        "online_prepay": 28000,
+        "onsite_payment": 0,
+        "payment_unverified": 0,
+        "expected_refund": 2000,
+        "net_cost_after_refund": 26000,
+        "review_items": []
+      },
+      "terms": {
+        "booking_open": "이용일 14일 전부터 1일 전까지 온라인 신청",
+        "cancel_deadline": "이용일 3일 전까지 온라인 취소",
+        "refund": "3일 전까지 취소 100%, 2일 전 취소 90%, 1일 전 취소 80%, 당일 취소 0%",
+        "refund_notes": [
+          "3일 전까지 취소 100%: 이용일 3일 전까지 온라인 취소",
+          "2일 전 취소 90%: 반환신청서 제출; 다음 달 환급",
+          "1일 전 취소 80%: 반환신청서 제출; 다음 달 환급",
+          "당일 취소 0%: 일반 당일 취소 환급 불가",
+          "천재지변·부산시 행사 등으로 이용할 수 없는 경우 100%: 천재지변 등 불가항력 또는 부산시 행사·시설 관리 운영상 사용 불가; 이용 전 반환신청서, 사용 중 우천은 안내소 방문"
+        ],
+        "source_id": "busan_reserve_619_2026h2"
+      },
+      "checklist": [
+        "부산 가족사랑카드(모바일 동백전 앱 포함) 또는 주민등록등본. 등본 제출 시 본인 신분증 지참. / 다자녀인 동일 가족은 증빙자료 1부 제출 가능.",
+        "감면 신청 기한: 경기장 이용시간 전 이메일 제출 / 신청 절차: 이용시간 전 감면 반환신청서를 작성하여 이메일 winnst70@korea.kr로 제출(팩스 불가). 신청서에 감면 대상 이용자 이름을 모두 기재하고 대상자별 증빙자료를 첨부."
+      ],
+      "checklist_review_items": [],
+      "sources": [
+        {"source_id": "busan_reserve_619_2026h2", "url": "https://reserve.busan.go.kr/rent/view?resveGroupSn=531&progrmSn=619", "checked_at": "2026-11-06", "license": "이용허락범위 미확인"}
+      ],
+      "cancel_refund": {
+        "status": "needs_review",
+        "reason": "user_cancel",
+        "days_before": 4,
+        "rate_percent": 100,
+        "refund_amount": null,
+        "cost_after_refund": null,
+        "note": "3일 전까지 취소 100%: 이용일 3일 전까지 온라인 취소",
+        "source_id": "busan_reserve_619_2026h2",
+        "review_items": [
+          {"code": "amount_unverified", "target": "refund", "reason": "감면을 받는 예약을 취소할 때의 결제·반환 기준이 확인되지 않았습니다.", "source_id": "busan_reserve_619_2026h2"}
+        ]
+      }
+    }
+  ]
 }
 ```
 
