@@ -1,20 +1,19 @@
 """실제 팀 DB(SQLite)를 읽은 서비스의 비교·선택지·상세 API."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from test_sqlite_rules import build_database
 
-from app import main
-from app.models import KST
+from app import main, models
 from app.options import build_options
 
 LUNAR_NEW_YEAR = "2027-02-07"  # holidays_kr.json의 '설날'
 
 
 def next_weekday() -> str:
-    today = datetime.now(KST).date()
+    today = models.today_kst()
     return (today + timedelta(days=7 - today.weekday())).isoformat()  # 다음 주 월요일
 
 
@@ -24,7 +23,7 @@ def sqlite_path(tmp_path_factory):
 
 
 @pytest.fixture
-def client(sqlite_path, monkeypatch):
+def client(sqlite_path, monkeypatch, sqlite_reference_clock):
     data = main.load_service_data("sqlite", sqlite_path)
     monkeypatch.setattr(main, "DB_PATH", sqlite_path)
     monkeypatch.setattr(main, "facilities", {facility.facility_id: facility for facility in data.facilities})
@@ -183,7 +182,7 @@ def test_cancel_date_after_use_date_is_rejected(client):
 
 
 def test_past_cancel_date_is_rejected(client):
-    today = datetime.now(KST).date()
+    today = models.today_kst()
     body = {
         "facility_ids": ["busan_samrak_ecopark_tennis"],
         "conditions": {

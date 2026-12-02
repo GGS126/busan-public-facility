@@ -30,7 +30,7 @@ def configure_service(monkeypatch, path):
 
 
 @pytest.fixture(autouse=True)
-def sqlite_service(sqlite_db, monkeypatch):
+def sqlite_service(sqlite_db, monkeypatch, sqlite_reference_clock):
     configure_service(monkeypatch, sqlite_db)
 
 
@@ -90,7 +90,7 @@ def test_expired_rule_source_is_not_displayed(sqlite_db, gudeok):
 def test_sqlite_compare_handles_invalid_options_and_conflicts(sqlite_db, gudeok, monkeypatch, overrides, code):
     monkeypatch.setattr(main, "DB_PATH", sqlite_db)
     with TestClient(main.app) as client:
-        day = (datetime.now(KST).date() + timedelta(days=1)).isoformat()
+        day = (models.today_kst() + timedelta(days=1)).isoformat()
         conditions = {
             "sport": "tennis", "date": day, "source": "direct", "start_time": "19:00", "end_time": "21:00",
         }
@@ -207,7 +207,7 @@ def test_closed_day_cannot_be_quoted(sqlite_db):
 def test_all_catalog_discount_codes_are_accepted_by_compare(sqlite_db, gudeok, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", sqlite_db)
     options = TestClient(main.app).get("/api/facilities/options").json()
-    day = (datetime.now(KST).date() + timedelta(days=1)).isoformat()
+    day = (models.today_kst() + timedelta(days=1)).isoformat()
     for discount in options["discount_types"]:
         response = TestClient(main.app).post("/api/compare", json={
             "facility_ids": [gudeok["facility_id"]],
