@@ -1,0 +1,46 @@
+{
+  "updated_at": "2026-11-30T21:21:52.371936+09:00",
+  "template_sha256": "d33a41f61eba233d4d1b8d87f184c97cc520870ea94f47c98ec4cd88b5b65eed",
+  "structure": [
+    "1. 테스트 개요",
+    "2. 테스트 전략",
+    "3. 테스트 케이스",
+    "4. 비기능 테스트",
+    "5. 요구사항-테스트 추적표",
+    "6. 테스트 결과 요약 및 결론"
+  ],
+  "case_columns": [
+    "TC ID",
+    "관련 요구사항",
+    "테스트 항목",
+    "사전조건",
+    "입력/절차",
+    "기대 결과",
+    "실제 결과",
+    "Pass/Fail",
+    "비고"
+  ],
+  "case_status_counts": {
+    "Pass": 25,
+    "범위 제외": 2,
+    "부분 통과": 3,
+    "판정 보류": 1
+  },
+  "actual_srs_nfr_ids": "NFR-001 through NFR-011; template example numbers replaced",
+  "corrected_reference": "TC-025 / NFR-011 points to safe diagnostic logging, not membership-free access",
+  "srs_report_reference": "Report sections 3 and 5",
+  "pdf_pages": {
+    "01_최종계획서.pdf": 3,
+    "02_최종요구사항분석서.pdf": 15,
+    "03_최종설계서.pdf": 43,
+    "04_테스트결과서.pdf": 9,
+    "05_제출_및_시연_안내.pdf": 2
+  },
+  "pdf_visual_review": "all page contact sheets inspected; no visible clipping or overlapping tables/images",
+  "word_source_package_fidelity": "all parts unchanged except word/document.xml and word/settings.xml",
+  "word_native_render_verified": false,
+  "word_native_render_reason": "soffice.exe unavailable; no native Word or connected Word session",
+  "pdf_generation": "separate template-based typesetting with same Letter geometry/table columns; Malgun Korean font fallback. Not a native conversion of the editable Word copy.",
+  "application_retested_for_this_revision": false,
+  "scope": "document revision using previously verified test results; no new application test count claimed"
+}

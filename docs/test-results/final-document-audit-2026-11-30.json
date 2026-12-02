@@ -1,0 +1,52 @@
+{
+  "reviewed_at": "2026-11-30T21:21:52.371936+09:00",
+  "scope": "initial Git originals, final plan/SRS/SDD/TQR, source and packaged PDFs; local documentation changes only",
+  "originals": {
+    "프로젝트_계획서.docx": {
+      "sha256": "55f95e8819440fea9d0fb81c12a57efb7bb73876e0536ade3056bc7e2bb27289",
+      "same_as_first_git": true
+    },
+    "요구사항명세서_SRS.docx": {
+      "sha256": "8b3cd526267872721375a77a7d2bad4438febbb98d6f5077e1abd5096f52a9a1",
+      "same_as_first_git": true
+    },
+    "설계서_SDD.docx": {
+      "sha256": "98dab66f76bcdda9397dc6846c6948e7ce700645625c0a531ae2f8a401cf4211",
+      "same_as_first_git": true
+    }
+  },
+  "requirement_id_counts": {
+    "FR": 14,
+    "NFR": 11,
+    "AI-REQ": 6,
+    "AC": 17,
+    "UC": 8,
+    "UI": 6
+  },
+  "case_status_counts": {
+    "Pass": 25,
+    "범위 제외": 2,
+    "부분 통과": 3,
+    "판정 보류": 1
+  },
+  "pdf_pages": {
+    "01_최종계획서.pdf": 3,
+    "02_최종요구사항분석서.pdf": 15,
+    "03_최종설계서.pdf": 43,
+    "04_테스트결과서.pdf": 9,
+    "05_제출_및_시연_안내.pdf": 2
+  },
+  "pdf_text_bounds": "pass",
+  "pdf_visual_review": "all page contact sheets inspected; no visible clipping or overlapping tables/images",
+  "mermaid_source_unchanged": 11,
+  "native_word_layout_verified": false,
+  "remaining_limits": [
+    "NFR-006: all eight source licenses remain unverified",
+    "NFR-008: physical mobile browsers unverified",
+    "NFR-011: LLM success-specific event not implemented",
+    "AI-REQ-001 / AC-003: no predefined accuracy threshold; acceptance deferred"
+  ],
+  "application_code_changed": false,
+  "new_application_tests_claimed": false,
+  "git_push_deploy_upload": false
+}

@@ -1,50 +1,132 @@
 # 부산 공공시설 이용조건 비교·판정 서비스
-부산 공공시설의 이용요금과 예약 조건을 비교하고, 사용자 맞춤형 이용 정보를 제공하는 웹 서비스
 
-## 팀 역할
+**시설마다 다른 요금·감면·취소 규정을, 같은 이용조건으로 비교합니다.**
 
-| 팀원 | 담당 |
+부산 공공체육시설의 공식 안내를 구조화한 SQLite 데이터와 규칙 엔진으로 예상 이용요금을 계산하는 팀 프로젝트입니다. 자연어 입력은 Gemini가 조건으로 변환하고, 금액 계산은 규칙 엔진이 담당합니다.
+
+[서비스 이용하기](https://busan-public-facility.onrender.com/) · [2분 시연 영상](docs/demo/service-demo.mp4) · [최종 문서](docs/README.md) · [실행 안내](docs/공통%20실행%20및%20검사%20안내.md)
+
+![서비스 시작 화면](docs/images/sdd_ui/ui01.png)
+
+> 공개 서비스는 무료 호스팅을 사용해 첫 접속이 늦거나 이용이 제한될 수 있습니다. 로컬 실행도 지원합니다. 제공 금액은 참고용이며, 최종 규정과 실제 예약 가능 여부는 공식 기관에서 확인해 주세요.
+
+## 주요 기능
+
+| 기능 | 제공 내용 |
 |---|---|
-| 김규성 | AI 기능, DevOps, 프로젝트 관리 |
-| 왕연호 | DB, 시설 데이터 |
-| 김승일 | 프론트엔드 |
-| 배승환 | 백엔드 |
+| 조건 입력 | 종목·지역·날짜·이용시간·인원·감면 조건을 직접 입력하거나 자연어에서 추출 후 확인·수정 |
+| 시설 검색 | 테니스 4곳·축구 4개 등록 항목의 지역·회차·운영시간·정기 휴장 안내 |
+| 요금 비교 | 기본요금·조명료·인원별 감면과 최초 결제액·감면 환급액 구분 |
+| 취소 환불 비교 | 취소일·사유에 따른 예상 환불액과 취소 후 부담액 안내 |
+| 이용 준비 | 감면 증빙·신청 기한·규정 출처·확인일·공식 예약 링크 제공 |
+| 불확실성 안내 | 계산 완료·확인 필요·이용 불가를 구분하고, 근거가 없는 금액은 임의로 계산하지 않음 |
 
-## 배포
+실제 예약·결제·환불 접수, 실시간 잔여석 조회는 제공하지 않습니다. 화명 축구 주간·야간은 별도 규정 항목으로 등록하며, 부산 전체 시설을 지원하는 서비스는 아닙니다.
 
-[공개 서비스](https://busan-public-facility.onrender.com/)를 Render 무료 웹 서비스로 배포했습니다. 11/30 확인 기준 배포 브랜치는 `preview/GYU/final-demo-20261129`, 배포 커밋은 `efdc9eb`입니다. 최신 `develop`과 배포 커밋은 구분해 관리하며, 문서 수정이나 브랜치 push만으로 배포가 바뀌지는 않습니다. 무료 서비스는 절전될 수 있으므로 발표 전에 미리 열어 확인합니다.
+<details>
+<summary>시설 비교 화면 보기</summary>
 
-[배포 및 시연 안내](docs/배포%20및%20시연%20안내.md)에 구성과 재배포·점검 방법을 정리했습니다.
+![시설별 예상요금 비교 화면](docs/images/sdd_ui/ui08.png)
 
-## 최종 제출 문서
+</details>
 
-- [최종 프로젝트 계획서](docs/프로젝트_계획서_최종.md)
-- [최종 요구사항명세서](docs/요구사항명세서_SRS_최종.md)
-- [최종 설계서](docs/SDD_최종.md)
-- [통합 테스트 결과서](docs/테스트결과서_최종.md)
+## 설계
 
-기존 계획서·SRS·SDD와 이름에 `초안`이 붙은 자료는 작성 이력입니다. 최종 제출에는 위 문서를 기준으로 사용하며, 테스트 결과서의 미검증 항목과 Word 문서의 최종 페이지 배치를 확인한 뒤 취합합니다. 제출 기한은 11월 30일 24:00(KST), 발표 시연은 3분 이내입니다. 공지에 데모 파일 형식이 명시되지 않았으므로 영상 제출이 필수라고 단정하지 않습니다.
+```mermaid
+flowchart LR
+    UI[React · Vite] --> API[FastAPI]
+    API -->|서버 시작 시 규정 로딩| DB[(SQLite)]
+    API -->|자연어 조건 추출| AI[Gemini API]
+    API -->|요금·감면 계산| Engine[규칙 엔진]
+    API -->|취소일·사유별 계산| Refund[취소 환불 모듈]
+```
 
-## 팀원 안내
+- **이해와 계산 분리:** AI가 추출한 조건은 사용자가 확인한 뒤 직접 입력과 같은 검증을 거칩니다. 금액은 공식 규정 데이터로 계산합니다.
+- **규정과 코드 분리:** `database/*.json`을 검증·적재한 SQLite에서 시설별 규정을 읽습니다. 규정 변경 후에는 DB 재생성과 서버 재시작이 필요합니다.
+- **장애 시 핵심 기능 유지:** Gemini 키가 없거나 호출에 실패해도 직접 입력·검색·비교를 사용할 수 있습니다.
+- **배포:** Docker 한 이미지에 빌드 화면과 FastAPI를 포함해 한 HTTPS 주소에서 제공합니다.
 
-1. [협업 규칙](%ED%98%91%EC%97%85%20%EA%B7%9C%EC%B9%99.md)을 읽습니다.
-2. Issues에 작업을 등록하고 담당자를 지정합니다.
-3. 최신 `develop`에서 `feature/이름/기능명` 브랜치를 만듭니다.
-4. 작업 후 `develop` 대상으로 PR을 열고 다른 팀원의 리뷰를 받습니다.
+| 영역 | 기술 |
+|---|---|
+| 화면 | React 19 · JavaScript/JSX · Vite 8 |
+| API·검증 | Python 3.13 · FastAPI · Pydantic |
+| 데이터·계산 | SQLite · JSON 규정 데이터 · Python 규칙 엔진 |
+| 자연어 입력 | Gemini API |
+| 검사·배포 | pytest · Node.js test runner · Playwright · GitHub Actions · Docker · Render |
 
-Issue는 담당자와 할 일을 공유하는 작업 카드이고, PR은 개발한 변경을 리뷰받고 합치는 요청입니다.
-사용 예시는 [협업 규칙의 Issue 사용 안내](%ED%98%91%EC%97%85%20%EA%B7%9C%EC%B9%99.md#issue-사용-안내)를 참고하세요.
+[시스템 설계와 핵심 UML](docs/SDD_최종.md)에서 컴포넌트·데이터 모델·호출 흐름을 확인할 수 있습니다.
 
-`develop`은 개발 통합 브랜치, `main`은 검증된 최종 안정 브랜치입니다.
+## 빠른 실행
 
-## 실행과 검사
+Python 3.13과 Node.js 24/npm을 준비합니다. 아래는 **Windows PowerShell** 기준이며, 저장소 루트에서 실행합니다. 최초 의존성 설치에는 인터넷이 필요합니다.
 
-React·Vite 프론트엔드, FastAPI 백엔드, SQLite 시설 규정과 Gemini 조건 추출로 구성됩니다. 현재 테니스장 4곳·축구장 4곳을 비교하며, 직접 예약·결제·실시간 잔여석 확인은 제공하지 않습니다.
+```powershell
+git clone https://github.com/GGS126/busan-public-facility.git
+cd busan-public-facility
+git switch main
 
-**처음 실행할 때는 [공통 실행 및 검사 안내](docs/공통%20실행%20및%20검사%20안내.md)를 따라 주세요.** DB 생성, 백엔드·프론트 실행, 환경변수와 오류 해결 방법을 정리했습니다. Gemini 키 없이도 직접 입력·검색·비교와 자동 검사를 할 수 있습니다.
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm ci --prefix frontend
+npm run build --prefix frontend
+.\.venv\Scripts\python.exe scripts/start_service.py
+```
 
-- 백엔드 검사: 저장소 루트에서 `./.venv/Scripts/python scripts/check_backend.py` (macOS·Linux: `.venv/bin/python scripts/check_backend.py`)
-- 프론트 검사: `frontend`에서 `npm ci`, `npm test`, `npm run lint`, `npm run build`
-- `develop`·`main` 대상 PR과 두 브랜치 push에서 GitHub Actions `CI`가 같은 검사를 실행합니다. 실제 Gemini 호출은 자동 검사에 포함하지 않습니다.
+브라우저에서 **http://127.0.0.1:8000**을 엽니다. DB가 없으면 포함된 JSON으로 생성합니다. 종료는 터미널에서 `Ctrl+C`입니다. API 문서는 `/docs`, 상태 확인은 `/api/health`에서 제공합니다.
 
-[최신 개발 현황 및 남은 작업](https://github.com/GGS126/busan-public-facility/issues/29)을 확인해 주세요. [결정 기록](docs/decisions.md)과 [개발 준비 초안](docs/개발%20준비%20및%20논의%20초안.md)은 초기 논의 기록이며 실제 구현에 맞춘 최종 문서 갱신이 필요합니다.
+자연어 입력은 서버의 `GEMINI_API_KEY` 환경변수를 설정한 뒤 재시작하면 사용할 수 있습니다. 위 시작 스크립트는 `.env`를 자동으로 읽지 않습니다. 키를 브라우저 코드나 `VITE_` 환경변수에 넣지 마세요. **직접 입력과 비교에는 키가 필요하지 않습니다.**
+
+macOS/Linux에서는 `python3.13 -m venv .venv`와 `.venv/bin/python`을 사용하고, npm 명령은 동일하게 실행합니다. 개발 서버 분리 실행·환경파일 설정·오류 해결은 [상세 실행 안내](docs/공통%20실행%20및%20검사%20안내.md), Docker 실행은 [배포 안내](docs/배포%20및%20시연%20안내.md)를 참고해 주세요.
+
+## 테스트와 검증
+
+```powershell
+# 저장소 루트: 임시 DB 생성·감사·API 시작 확인·백엔드/DB 테스트
+.\.venv\Scripts\python.exe scripts/check_backend.py
+
+# 프론트 테스트·린트·운영 빌드
+npm test --prefix frontend
+npm run lint --prefix frontend
+npm run build --prefix frontend
+```
+
+**2026-11-30 최종 보고서 기준:** 백엔드 417건·DB 18건·프론트 80건 통과. 공식 정답 사례 35건은 백엔드 417건에 포함하며, ‘확인 필요’가 기대 결과인 사례도 포함합니다. Chrome·Edge와 공개 서비스의 예열·순차 비교를 각각 측정했습니다.
+
+실제 Gemini 평가(11/27)는 일반 문장 16건의 조건 추출 일치와 개인정보 차단 2건을 별도로 확인했습니다. 자동 회귀 검사는 실제 모델을 호출하지 않으며, 사전 AI 정확도 합격 목표치는 정하지 않았습니다. 일부 출처의 이용허락범위, 실제 모바일 기기, LLM 성공 전용 로그 및 동시 부하 검증은 완료 범위에 포함하지 않습니다.
+
+[테스트 결과서](docs/테스트결과서_최종.md) · [측정 근거](docs/test-results/) · [GitHub Actions](https://github.com/GGS126/busan-public-facility/actions)
+
+## 프로젝트 문서
+
+| 문서 | 웹에서 읽기 | PDF |
+|---|---|---|
+| 최종 계획서 | [범위·일정·역할](docs/프로젝트_계획서_최종.md) | [PDF](docs/final/01_최종계획서.pdf) |
+| 요구사항분석서 | [기능·비기능·인수 기준](docs/요구사항명세서_SRS_최종.md) | [PDF](docs/final/02_최종요구사항분석서.pdf) |
+| 설계서 | [아키텍처·UML·화면](docs/SDD_최종.md) | [PDF](docs/final/03_최종설계서.pdf) |
+| 테스트결과서 | [시험 사례·결과·한계](docs/테스트결과서_최종.md) | [PDF](docs/final/04_테스트결과서.pdf) |
+
+초기 설계와 초안은 개발 이력으로 보존했습니다. 현재 기준과 과거 자료의 구분은 [문서 안내](docs/README.md)에서 확인할 수 있습니다.
+
+## 팀원과 기여
+
+소프트웨어공학 02분반 5팀 · 2026년 팀 프로젝트
+
+| 팀원 | 주요 구현·검증 | 문서·통합 |
+|---|---|---|
+| 김규성 | 자연어 조건 추출·검색 연동, CI·배포·통합 점검 | 계획서·통합 테스트결과서, 최종 검토·취합 |
+| 왕연호 | SQLite DB·공식 규정, 감면·환불·증빙 데이터 검증 | 요구사항분석서, DB·규정 시험 자료 |
+| 김승일 | 직접/자연어 입력, 검색·비교·감면·취소 환불 UI | 화면 구성·스크린샷·사용 흐름 |
+| 배승환 | API·규칙 엔진·DB 어댑터, 계산·예외·환불 검사 | 설계서, 계산·예외 시험 자료 |
+
+## 저장소 구조
+
+```text
+backend/     FastAPI · 규칙 엔진 · 자연어 추출 · 백엔드 테스트
+frontend/    React 화면 · API 연결 · 프론트 테스트
+database/    공식 규정 JSON · SQLite 스키마/적재 · 정답 사례
+scripts/     공통 검사 · 서비스 시작 · 배포/브라우저/AI 검증
+docs/        최종 문서 · PDF · 화면 · 시연 영상 · 시험 근거
+.github/     CI · 컨테이너 검사 · 협업 템플릿
+```
+
+`main`은 최종 통합본, `develop`은 개발 통합 이력입니다. 작업별 PR과 초기 자료는 프로젝트 진행 기록으로 남겨 두었습니다. 소스와 기관별 규정·이미지의 이용허락범위는 별도이며, 저장소 공개만으로 자유로운 재사용 권한을 보장하지 않습니다.

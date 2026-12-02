@@ -33,4 +33,4 @@ npm run build
 
 테스트는 조건·시설·시간 변경 후 이전 비교 응답과 오류가 새 화면을 덮어쓰지 않는지, 감면 입력 전달 등을 확인합니다. GitHub Actions도 같은 명령을 실행합니다.
 
-`npm run build`는 정적 파일 생성 검사이고 `npm run preview`는 빌드 결과를 로컬 확인합니다. preview도 현재 `/api` 프록시를 이어받으므로 백엔드를 함께 실행합니다. 실제 호스팅에서는 프록시·HTTPS를 별도로 구성합니다. [Vite preview 설정](https://vite.dev/config/preview-options#preview-proxy)을 참고하세요.
+`npm run build`는 정적 파일 생성 검사이고 `npm run preview`는 빌드 결과를 로컬 확인합니다. preview도 현재 `/api` 프록시를 이어받으므로 백엔드를 함께 실행합니다. 최종 배포는 FastAPI가 빌드 화면과 API를 한 주소에서 제공하며, Vite 개발/preview 서버를 운영 서버로 사용하지 않습니다. [배포 안내](../docs/배포%20및%20시연%20안내.md)를 참고하세요.

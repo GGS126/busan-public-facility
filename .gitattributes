@@ -1,0 +1,8 @@
+# Preserve generated documents/media byte-for-byte and keep binary diffs readable.
+*.pdf binary
+*.docx binary
+*.pptx binary
+*.mp4 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
