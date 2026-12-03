@@ -50,7 +50,6 @@ npm run build --prefix frontend
 
 ## 팀원
 
-소프트웨어공학 02분반 5팀
 
 | 팀원 | 담당 |
 |---|---|
