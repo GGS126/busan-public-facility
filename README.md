@@ -1,10 +1,10 @@
-# 체크핏
+# 체크핏 (CheckFit)
 
 <img src="docs/images/checkfit-logo.png" alt="체크핏 — 스포츠 시설 비교 서비스" width="640">
 
 **부산 공공체육시설의 요금·감면·취소 환불을 같은 이용조건으로 비교합니다.**
 
-[서비스 이용](https://busan-public-facility.onrender.com/) · [시연 영상](docs/demo/service-demo.mp4) · [최종 문서](docs/README.md) · [최종 릴리스](https://github.com/GGS126/busan-public-facility/releases/tag/v1.0.0)
+[서비스 이용](https://busan-public-facility.onrender.com/) · [시연 영상](docs/demo/service-demo.mp4) · [최종 문서](docs/README.md) · [최종 릴리스](https://github.com/GGS126/checkfit/releases/tag/v1.0.0)
 
 ## 주요 기능
 
@@ -27,8 +27,8 @@ React · Vite · JavaScript / Python 3.13 · FastAPI / SQLite / Gemini API / Doc
 Python 3.13과 Node.js 24/npm이 필요합니다. **Windows PowerShell** 기준입니다.
 
 ```powershell
-git clone https://github.com/GGS126/busan-public-facility.git
-cd busan-public-facility
+git clone https://github.com/GGS126/checkfit.git
+cd checkfit
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 npm ci --prefix frontend
@@ -46,7 +46,7 @@ npm run build --prefix frontend
 
 백엔드 **417개**·DB **18개**·프론트 **80개**, 린트·빌드 및 Windows·Ubuntu CI를 통과했습니다. 공식 정답 35건은 백엔드 검사에 포함됩니다.
 
-[설계·UML](docs/SDD_최종.md) · [테스트 결과와 검증 한계](docs/테스트결과서_최종.md) · [최종 PDF 4종](docs/final/) · [CI 결과](https://github.com/GGS126/busan-public-facility/actions)
+[설계·UML](docs/SDD_최종.md) · [테스트 결과와 검증 한계](docs/테스트결과서_최종.md) · [최종 PDF 4종](docs/final/) · [CI 결과](https://github.com/GGS126/checkfit/actions)
 
 ## 팀원
 
